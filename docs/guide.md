@@ -147,13 +147,13 @@ rejected without being rewritten. Corrupted or missing frozen assets now reject
 preflight before any attempts; ordinary evaluator failures remain recorded and
 retryable. Renovation-tree schema 2 and the public function signatures are unchanged.
 
-## Archived studies
+## Retired studies
 
 Existing named studies, fixed campaigns and legacy compatibility imports were
-archived by maintainer decision on 14 October 2026. Their source, scripts,
-configurations, tests, assumptions and documentation are preserved in
-[archive/2026-10-14](../archive/2026-10-14), with original paths and a checksum
-manifest described in the [archive register](../archive/README.md). Old study imports
+retired by maintainer decision on 14 October 2026 and are no longer in this
+repository. Their source, scripts, configurations, tests, assumptions and
+documentation remain at their original paths in
+[revision 3ad48a8](https://github.com/SB-Chalmers/epsm_workflows/tree/3ad48a8edda47cd418ae53c2f3feffc87a524b04) and in the git history. Old study imports
 and command-line entry points are no longer installed. Reproduction of those
 studies is not an active requirement.
 

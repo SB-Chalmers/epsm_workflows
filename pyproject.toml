@@ -39,5 +39,5 @@ namespaces = false
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-norecursedirs = ["archive", ".git", ".venv", "build", "dist"]
+norecursedirs = [".git", ".venv", "build", "dist"]
 markers = ["slow: regenerates the full 60k design table (about half a minute)"]

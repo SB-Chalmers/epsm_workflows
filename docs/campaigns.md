@@ -2,7 +2,7 @@
 
 `epsm_workflows.campaign` turns one study file into a self-contained package that
 runs on Vera with a small, fixed set of released wheels, and delivers one DuckDB
-database per study with the same shape every time. It replaces the archived
+database per study with the same shape every time. It replaces the retired
 2026-09 campaign scripts; its sampler is that campaign's sampler, verified row for
 row, so the stock study keeps the old parameter diversity on new geometry.
 
