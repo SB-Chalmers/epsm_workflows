@@ -10,7 +10,65 @@ from pathlib import Path
 from .workflow import WorkflowSpec
 
 
-COMMANDS = {"template", "schema", "capabilities", "preview", "describe", "prepare", "resolve"}
+COMMANDS = {"template", "schema", "capabilities", "preview", "describe", "prepare", "resolve", "release-files"}
+TEMPLATES = ("comparative", "lhs", "monte_carlo")
+SCHEMA_URL = "https://github.com/SB-Chalmers/epsm_workflows/releases/download/v{version}/workflow.schema.json"
+
+
+def _write_json(path, value):
+    data = (json.dumps(value, indent=2, sort_keys=True, allow_nan=False) + "\n").encode("utf-8")
+    path.write_bytes(data)
+    return {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+
+
+def release_files(directory):
+    """Write the versioned workflow schema and template documents for a release.
+
+    Writes ``workflow.schema.json`` (``WorkflowSpec.schema()`` stamped with the
+    epsm_workflows version), ``workflow-template-<method>.json`` (what
+    ``WorkflowSpec.template(method).to_dict()`` returns for each template) and
+    ``release-files.json`` listing each file's size and SHA-256. Browser clients
+    such as EPSM Studio check documents against the schema and start drafts from
+    the templates without importing Python. ``WorkflowSpec.validate()`` still
+    owns the checks a schema cannot express.
+
+    Parameters
+    ----------
+    directory : path
+        New or empty folder.
+
+    Returns
+    -------
+    dict
+        The contents of ``release-files.json``.
+    """
+    from ._version import __version__
+
+    directory = Path(directory)
+    if directory.exists() and any(directory.iterdir()):
+        raise FileExistsError(f"{directory} must be new or empty")
+    directory.mkdir(parents=True, exist_ok=True)
+    schema = WorkflowSpec.schema()
+    if schema.get("x-epsm-weather-acquisition", {}).get("status") != "supported":
+        raise RuntimeError("Release files need the weather schemas; install epsm_workflows[weather]")
+    schema = {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "$id": SCHEMA_URL.format(version=__version__),
+        "x-epsm-workflows-version": __version__,
+        **schema,
+    }
+    files = {"workflow.schema.json": _write_json(directory / "workflow.schema.json", schema)}
+    for method in TEMPLATES:
+        document = WorkflowSpec.template(method).to_dict()
+        name = f"workflow-template-{method}.json"  # flat names: release assets have no folders
+        files[name] = _write_json(directory / name, document)
+    record = {
+        "format": "epsm-workflows-release-files/1",
+        "epsm_workflows_version": __version__,
+        "files": files,
+    }
+    _write_json(directory / "release-files.json", record)
+    return record
 
 
 def main(argv=None):
@@ -30,6 +88,10 @@ def main(argv=None):
         result = WorkflowSpec.schema()
     elif args.command == "capabilities":
         result = WorkflowSpec.capabilities()
+    elif args.command == "release-files":
+        if args.output is None:
+            parser.error("release-files needs an explicit --output directory")
+        result = release_files(args.output)
     else:
         if not args.specification:
             parser.error("This command needs a workflow JSON file")
