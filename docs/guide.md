@@ -25,6 +25,19 @@ The same typed definitions generate template JSON, `WorkflowSpec.schema()` and
 input discovery. Studies owns the outer `Study` and permanent results archive.
 Existing callback designs below remain supported.
 
+### Schema and templates for browser clients
+
+Each GitHub release carries `workflow.schema.json` (the output of
+`WorkflowSpec.schema()`, stamped with `x-epsm-workflows-version` and an `$id`
+that names the release), `workflow-template-comparative.json`,
+`workflow-template-lhs.json` and `workflow-template-monte_carlo.json` (the
+documents `WorkflowSpec.template(method).to_dict()` returns), and
+`release-files.json` with each file's size and SHA-256. Clients such as EPSM
+Studio check drafts against the schema in the browser and build input pickers from
+`x-epsm-inputs`; `WorkflowSpec.validate()` still owns the checks a schema cannot
+express. Write the same files locally with
+`epsm-evaluations release-files --output <new folder>` (needs the `weather` extra).
+
 See [study authoring](../docs/study-authoring.md),
 [distributions](../docs/distributions.md), [examples](../examples/README.md) and the
 [0.4.0 compatibility notes](../RELEASE_NOTES.md).
