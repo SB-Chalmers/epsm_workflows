@@ -60,6 +60,24 @@ Provider availability is explicit when optional weather dependencies are absent.
 Source calendar years remain distinct from future climate periods. An authored
 `sampling.correlation` request is retained and explicitly blocks preparation.
 
+A `synthetic` or `drawn` source on its own gives geometry only, which `prepare()`
+refuses: it has no constructions, systems or operation. Add a `model` to get a
+complete building:
+
+```json
+{"kind": "drawn", "footprint": {"exterior": [[0, 0], [20, 0], [20, 12], [0, 12]]},
+ "geometry": {"storeys": 4, "storey_height_m": 3},
+ "model": {"type": "multi_family", "construction_year": 1968, "heating": "district_heat"}}
+```
+
+`resolve_inputs()` then turns the footprint into an epsm_db record and assembles it
+with epsm's `ubem_v1` policy (`EPSMBuilding.from_record`), the same route as Database
+records, after the weather resolves (the policy reads the climate). `type` is
+`single_family`, `multi_family`, `office` or `school`; `heating` is `district_heat`,
+`electric_direct`, `heat_pump` or `fuel`; optional `renovation_state` and
+`ventilation` follow the record overrides. A modelled source takes only `storeys`
+and `storey_height_m` as geometry. It needs the `epsm` extra and epsm_db.
+
 `preview()` resolves candidate physical changes and uses EPSM's public preflight;
 it does not run engines. `preview(check_ready=False)` inspects membership only and
 does not establish readiness. `prepare(directory)` requires a ready preview and
