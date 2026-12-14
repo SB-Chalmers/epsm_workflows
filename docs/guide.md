@@ -96,6 +96,14 @@ per renovation state, or `single` for SE.07. `compare_cohorts` applies the accep
 rule on one sample and `accepted_on_both` combines two; the sample itself, and whether a
 value stays in its sourced range, stay with the study.
 
+Model floor area and EPC Atemp often differ, so an annual match can hide a per-area
+mismatch, and the other way round. Give each building `model_area_m2` (the model's
+conditioned floor area) and `measured_area_m2` (EPC Atemp) and every cohort also
+reports `per_m2`: the same targets scored on kWh/m² ratios, over `per_m2_n` buildings.
+`area_ratios` lists model area over Atemp per building (by `building_id`) with
+`area_ratio_median`. The annual score still decides the targets; the per-m² block is a
+diagnostic beside it.
+
 ## Vera
 
 ```python

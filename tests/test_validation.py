@@ -252,3 +252,30 @@ def test_acceptance_needs_every_condition_on_both_samples():
     assert accepted_on_both(passed, failed) == []
     with pytest.raises(ValueError, match="same cohorts"):
         compare_cohorts(worse, score_cohorts(cohort([states(1, 1, 1)], era="SE.04")))
+
+
+def test_cohorts_report_a_per_area_diagnostic_beside_the_annual_score():
+    rows = [
+        # Matches annually, but the model is 25 % larger than Atemp: 0.8 per m².
+        {"category": "office", "era": "SE.03", "ratios": states(1.6, 1.0, 0.7),
+         "building_id": "a", "model_area_m2": 1250, "measured_area_m2": 1000},
+        # Misses annually (model too small), matches per m².
+        {"category": "office", "era": "SE.03", "ratios": states(0.78, 0.6, 0.4),
+         "building_id": "b", "model_area_m2": 700, "measured_area_m2": 1000},
+    ]
+    result = score_cohorts(rows)["office", "SE.03"]
+    assert result["match"] == 0.5 and result["above_existing"] == 0.5
+    assert result["per_m2_n"] == 2
+    assert result["per_m2"]["match"] == 1.0
+    assert result["per_m2"]["above_existing"] == 0
+    assert result["area_ratios"] == {"a": 1.25, "b": 0.7}
+    assert result["area_ratio_median"] == pytest.approx(0.975)
+
+
+def test_without_areas_the_per_area_diagnostic_is_empty():
+    result = score_cohorts(cohort([states(1.5, 1.0, 0.7)]))["multi_family", "SE.03"]
+    assert result["per_m2"] is None and result["per_m2_n"] == 0
+    assert result["area_ratios"] is None and result["area_ratio_median"] is None
+    with pytest.raises(ValueError, match="positive"):
+        score_cohorts([{"category": "office", "era": "SE.03", "ratios": states(1, 1, 1),
+                        "model_area_m2": 0, "measured_area_m2": 10}])
