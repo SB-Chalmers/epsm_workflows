@@ -37,17 +37,36 @@ class Sampling(_Definition):
     correlation: dict | None = None
 
 
+class SubjectModel(_Definition):
+    """What a synthetic or drawn building is, so EPSM can assemble a full model.
+
+    ``resolve_inputs`` turns the footprint into an epsm_db ``BuildingRecord`` and
+    runs ``epsm.record_assembly.EPSMBuilding.from_record`` with this policy, the
+    same assembly as Database records. ``heating`` is the carrier family; the
+    other choices default to the policy's era and type rules.
+    """
+
+    policy: Literal["ubem_v1"] = "ubem_v1"
+    type: Literal["single_family", "multi_family", "office", "school"]
+    construction_year: int = Field(ge=1800, le=2100)
+    heating: Literal["district_heat", "electric_direct", "heat_pump", "fuel"]
+    renovation_state: Literal["existing", "standard", "advanced"] | None = None
+    ventilation: Literal["S", "F", "FT", "FTX"] | None = None
+
+
 class SyntheticSource(_Definition):
     kind: Literal["synthetic"]
     shape: Literal["rectangle", "l_shape", "u_shape"] = "rectangle"
     dimensions: dict = Field(default_factory=dict)
     geometry: dict = Field(default_factory=dict)
+    model: SubjectModel | None = None
 
 
 class DrawnSource(_Definition):
     kind: Literal["drawn"]
     footprint: dict
     geometry: dict = Field(default_factory=dict)
+    model: SubjectModel | None = None
 
 
 class RecordSource(_Definition):
@@ -786,26 +805,20 @@ class WorkflowSpec:
         this explicit call. Credentials and live clients are never serialized.
         """
         from epsm import Building
-        from epsm_core import Footprint
 
         subjects = self.to_dict()["subjects"]
+        modelled = []
         for row in subjects:
             if row["building"] is not None:
                 continue
             source = row.get("source") or {}
             kind = source.get("kind")
             if kind in {"synthetic", "drawn"}:
-                if kind == "synthetic":
-                    factory = {
-                        "rectangle": Footprint.rectangle,
-                        "l_shape": Footprint.l_shape,
-                        "u_shape": Footprint.u_shape,
-                    }.get(source.get("shape", "rectangle"))
-                    if factory is None:
-                        raise ValueError("Unsupported synthetic shape")
-                    footprint = factory(**source.get("dimensions", {}))
-                else:
-                    footprint = Footprint.model_validate(source["footprint"])
+                footprint = _source_footprint(source)
+                if source.get("model"):
+                    # Assembled after weather: the model policy reads the climate.
+                    modelled.append((row, footprint))
+                    continue
                 building = Building.from_footprint(
                     footprint, identifier=row["id"], **source.get("geometry", {})
                 )
@@ -849,6 +862,8 @@ class WorkflowSpec:
                 raise ValueError(
                     "Unsupported weather request; supply a resolved weather artifact"
                 )
+        for row, footprint in modelled:
+            row["building"] = _assemble_modelled_subject(row, footprint, expanded)
         self._replace(subjects=subjects, weather=expanded)
         event(
             logger,
@@ -1240,6 +1255,104 @@ def _condition_order(parameters):
     for parameter in parameters:
         visit(parameter)
     return ordered
+
+
+def _source_footprint(source):
+    """The Core footprint a synthetic or drawn subject source describes."""
+    from epsm_core import Footprint
+
+    if source["kind"] == "drawn":
+        return Footprint.model_validate(source["footprint"])
+    factory = {
+        "rectangle": Footprint.rectangle,
+        "l_shape": Footprint.l_shape,
+        "u_shape": Footprint.u_shape,
+    }.get(source.get("shape", "rectangle"))
+    if factory is None:
+        raise ValueError("Unsupported synthetic shape")
+    return factory(**source.get("dimensions", {}))
+
+
+_MODELLED_GEOMETRY = {"storeys", "storey_height_m"}
+
+
+def _assemble_modelled_subject(row, footprint, weather):
+    """Assemble a synthetic or drawn subject with its declared model policy.
+
+    The footprint becomes a portable epsm_db record and goes through
+    ``EPSMBuilding.from_record``, so these buildings get the same constructions,
+    systems, operation and receipts as Database records. The author's
+    description stands in for register evidence: the record says the building
+    exists and its geometry is resolved because the author drew it.
+    """
+    from types import SimpleNamespace
+
+    from epsm.record_assembly import EPSMBuilding
+    from epsm_db import BuildingRecord, BuildingType
+
+    source, model = row["source"], row["source"]["model"]
+    geometry = dict(source.get("geometry") or {})
+    unsupported = set(geometry) - _MODELLED_GEOMETRY
+    if unsupported:
+        raise ValueError(
+            f"Subject {row['id']}: a modelled source takes only storeys and storey_height_m, "
+            f"not {', '.join(sorted(unsupported))}"
+        )
+    storeys = geometry.get("storeys")
+    if not isinstance(storeys, int) or isinstance(storeys, bool) or storeys < 1:
+        raise ValueError(f"Subject {row['id']}: a modelled source needs a whole number of storeys")
+    height = storeys * float(geometry.get("storey_height_m", 3.0))
+    case = next(
+        (w for w in weather if w["weather"] is not None and (not w.get("subjects") or row["id"] in w["subjects"])),
+        None,
+    )
+    if case is None:
+        raise ValueError(f"Subject {row['id']}: a modelled source needs resolved weather")
+    epw = case["weather"]
+    polygon = footprint.polygon
+    record = BuildingRecord(
+        f"workflow-{source['kind']}",
+        row["id"],
+        BuildingType(model["type"]),
+        polygon,
+        facts={
+            "geometry_status": "resolved",
+            "construction_year": model["construction_year"],
+            "status_verified": True,
+            "is_existing": True,
+            "source": f"{source['kind']} subject in an epsm_workflows study",
+        },
+        components=(
+            {"component_id": "main", "geometry_hash": row["id"], "geometry": polygon, "outline_labels": ["Fasad"]},
+        ),
+        heights=(
+            {
+                "component_id": "main",
+                "input_geometry_hash": row["id"],
+                "height_status": "determined",
+                "roof_form": "flat",
+                "representative_height_m": height,
+                "eave_height_m": height,
+                "details": {"evidence_resolution": "resolved"},
+            },
+        ),
+    )
+    overrides = {"storeys": storeys, "heating": model["heating"]}
+    for key in ("renovation_state", "ventilation"):
+        if model.get(key) is not None:
+            overrides[key] = model[key]
+    if model.get("policy", "ubem_v1") != "ubem_v1":
+        raise ValueError("Unknown model policy")
+    result, _ = EPSMBuilding.from_record(
+        record,
+        weather=SimpleNamespace(
+            epw_path=epw["epw_path"], calendar_year=epw.get("calendar_year"), sha256=epw["weather_sha256"]
+        ),
+        policy="ubem_v1",
+        overrides=overrides,
+        preflight=False,
+    )
+    return result.to_building().to_dict()
 
 
 def _resolve_weather_batch(row, directory, *, subject_ids):

@@ -1,5 +1,11 @@
 # Unreleased
 
+Synthetic and drawn subjects take an optional `model` (building type, construction
+year, heating system, optional renovation state and ventilation). `resolve_inputs()`
+then assembles them with epsm's `ubem_v1` record policy, so they prepare and run like
+Database records instead of stopping at geometry only (#64). Needs epsm with the
+`heating` record override (SB-Chalmers/epsm#139).
+
 The `database/national_stock` design starter is removed. The epsm_db GIS lake
 replaced it: its national build runbook, release snapshots, coverage reports and
 the evidence contract carried over from the starter now live in epsm_db
