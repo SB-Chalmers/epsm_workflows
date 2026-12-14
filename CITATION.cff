@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use EPSM Workflows in your research, please cite it as below, with the version you used."
+title: "EPSM Workflows: experiment designs and execution for EPSM"
+type: software
+authors:
+  - family-names: Somanath
+    given-names: Sanjay
+    affiliation: Chalmers University of Technology
+  - family-names: Hollberg
+    given-names: Alexander
+    affiliation: Chalmers University of Technology
+repository-code: "https://github.com/SB-Chalmers/epsm_workflows"
+license: MIT
+abstract: "Reusable experiment designs, renovation search and local or Slurm execution for EPSM studies."
+keywords:
+  - urban building energy modelling
+  - sensitivity analysis
+  - renovation
+  - Slurm
+  - experiment design
