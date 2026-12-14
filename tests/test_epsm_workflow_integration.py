@@ -9,7 +9,7 @@ epsm = pytest.importorskip("epsm")
 from epsm.results import EnergyResult, Evaluation
 from epsm_data import RenovationMeasure
 from epsm_data.domain import BuildingElement
-from epsm_data.operations import ConstructionOperation
+from epsm_data.renovation.operations import ConstructionOperation
 from epsm_lca import LCAResult
 
 from epsm_workflows import optimise_renovations
