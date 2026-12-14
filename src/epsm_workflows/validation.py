@@ -335,6 +335,45 @@ def classify_building(ratios):
     )
 
 
+def area_ratio(model_area_m2, measured_area_m2):
+    """Model conditioned floor area divided by EPC Atemp; None when either is unknown."""
+    if model_area_m2 is None or measured_area_m2 is None:
+        return None
+    for value in (model_area_m2, measured_area_m2):
+        if isinstance(value, bool) or not math.isfinite(value) or value <= 0:
+            raise ValueError("Floor areas must be finite and positive")
+    return model_area_m2 / measured_area_m2
+
+
+def per_area_ratios(ratios, model_area_m2, measured_area_m2):
+    """Annual ratios turned into kWh/m² ratios: model per its area, measured per Atemp.
+
+    A building whose model is larger than its Atemp can match annually while
+    under-predicting per m², and the other way round.
+    """
+    scale = area_ratio(model_area_m2, measured_area_m2)
+    return None if scale is None else {s: r / scale for s, r in ratios.items()}
+
+
+def _targets(rows, single):
+    """Above, below, match and coverage shares of classified buildings, and the shortfall."""
+    n = len(rows)
+    above = sum(row["position"] == "above_range" for row in rows) / n
+    below = None if single else sum(row["position"] == "below_range" for row in rows) / n
+    match = sum(row["selected_state"] is not None for row in rows) / n
+    shortfall = max(0, MATCH_TARGET - match) + max(0, above - RANGE_TOLERANCE)
+    if not single:
+        shortfall += max(0, below - RANGE_TOLERANCE)
+    return dict(
+        above_existing=above,
+        below_advanced=below,
+        match=match,
+        coverage=None if single else sum(row["covered"] for row in rows) / n,
+        shortfall=shortfall,
+        meets_targets=shortfall == 0,
+    )
+
+
 def score_cohorts(buildings):
     """Score type x era cohorts against the three targets of the measured-data contract.
 
@@ -342,11 +381,24 @@ def score_cohorts(buildings):
     keyed by (category, era). ``shortfall`` sums how far each target is missed. A
     single-state era has no bottom target, and its top target is the share measured
     above that state. A cohort below ``MINIMUM_COHORT`` is scored but flagged.
+
+    The annual score decides the targets. A building may also give ``model_area_m2``
+    (the model's conditioned floor area) and ``measured_area_m2`` (EPC Atemp), and
+    optionally ``building_id``. Each cohort then reports a per-m² diagnostic beside
+    the annual score: ``per_m2`` scores the same targets on kWh/m² ratios over the
+    ``per_m2_n`` buildings that have both areas, and ``area_ratios`` lists model area
+    over Atemp per building, with their median. Without areas these are None and 0.
     """
     groups = {}
-    for building in buildings:
+    for index, building in enumerate(buildings):
         key = building["category"], building["era"]
-        groups.setdefault(key, []).append(classify_building(building["ratios"]))
+        row = classify_building(building["ratios"])
+        model, measured = building.get("model_area_m2"), building.get("measured_area_m2")
+        row["building_id"] = building.get("building_id", index)
+        row["area_ratio"] = area_ratio(model, measured)
+        per_m2 = per_area_ratios(building["ratios"], model, measured)
+        row["per_m2"] = None if per_m2 is None else classify_building(per_m2)
+        groups.setdefault(key, []).append(row)
     cohorts = {}
     for key, rows in sorted(groups.items()):
         n = len(rows)
@@ -354,26 +406,23 @@ def score_cohorts(buildings):
         if len(single) != 1:
             raise ValueError(f"Cohort {key} mixes single-state and three-state buildings")
         single = single.pop()
-        above = sum(row["position"] == "above_range" for row in rows) / n
-        below = None if single else sum(row["position"] == "below_range" for row in rows) / n
-        match = sum(row["selected_state"] is not None for row in rows) / n
-        shortfall = max(0, MATCH_TARGET - match) + max(0, above - RANGE_TOLERANCE)
-        if not single:
-            shortfall += max(0, below - RANGE_TOLERANCE)
+        with_area = [row for row in rows if row["per_m2"] is not None]
+        area_ratios = {row["building_id"]: row["area_ratio"] for row in with_area}
         cohorts[key] = dict(
             n=n,
             single_state=single,
             enough_buildings=n >= MINIMUM_COHORT,
-            above_existing=above,
-            below_advanced=below,
-            match=match,
-            coverage=None if single else sum(row["covered"] for row in rows) / n,
+            **_targets(rows, single),
             existing_median_ratio=None
             if single
             else median(row["ratios"]["existing"] for row in rows),
             selected_states=dict(Counter(row["selected_state"] for row in rows)),
-            shortfall=shortfall,
-            meets_targets=shortfall == 0,
+            per_m2_n=len(with_area),
+            per_m2=_targets([row["per_m2"] for row in with_area], single)
+            if with_area
+            else None,
+            area_ratios=area_ratios or None,
+            area_ratio_median=median(area_ratios.values()) if area_ratios else None,
         )
     return cohorts
 
