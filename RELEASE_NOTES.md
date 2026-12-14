@@ -1,5 +1,10 @@
 # Unreleased
 
+The `database/national_stock` design starter is removed. The epsm_db GIS lake
+replaced it: its national build runbook, release snapshots, coverage reports and
+the evidence contract carried over from the starter now live in epsm_db
+(SB-Chalmers/epsm_db#46).
+
 `validation` compares models with measured EPC heating for every carrier and scores
 catalogue cohorts. `delivered_heating_estimate` converts simulated heat by efficiency
 or seasonal COP, with accounting terms scaled to the measured period, and

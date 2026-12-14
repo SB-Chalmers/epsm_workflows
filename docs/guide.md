@@ -152,6 +152,7 @@ studies is not an active requirement.
 The reusable APIs above remain active for future studies. EPC ingestion/comparison
 and measurement-year weather helpers also remain available. Install `.[epsm]` for
 the facade, `.[epc]` for publication ingestion and `.[weather]` for weather
-compilation. The `epsm-evaluations` command provides prepared execution. The
-[national database starter](../database/national_stock/README.md) is a separate design
-proposal, not a deployed study workflow.
+compilation. The `epsm-evaluations` command provides prepared execution. National
+building evidence comes from the epsm_db GIS lake; its
+[national build runbook](https://github.com/SB-Chalmers/epsm_db/blob/dev/docs/national_ingest.md)
+replaced the national database starter that used to live here.
