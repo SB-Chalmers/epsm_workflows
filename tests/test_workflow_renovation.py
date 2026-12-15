@@ -159,3 +159,54 @@ def test_the_packages_are_the_candidates_of_a_comparative_workflow(spec):
     assert "missing_candidates" not in {
         issue["code"] for issue in report["diagnostics"]
     }
+
+
+def test_a_study_written_as_studio_writes_it_equals_portfolio_evaluate(spec, tmp_path):
+    """One house, one package, default settings: the same numbers by every route.
+
+    Studio writes RC's default settings, 50 years and 3 % into the study and its
+    worker calls ``prepare`` and the prepared executor, as here.
+    """
+    data = spec.to_dict()
+    data["renovation"] = {
+        "packages": [
+            {"kind": "standard", "package_id": "envelope"},
+            {"kind": "standard", "package_id": "heat_pump"},
+        ],
+        "period_years": 50,
+        "discount_rate": 0.03,
+    }
+    study = WorkflowSpec.from_dict(data)
+    study.prepare(tmp_path / "plan")
+    assert run_local(tmp_path / "plan").get("failed", 0) == 0
+    by_study = read_portfolio_results(tmp_path / "plan").rows
+
+    from epsm import Building
+
+    house = Building.from_dict(data["subjects"][0]["building"])
+    weather = epsm_core.Weather.from_dict(data["weather"][0]["weather"])
+    direct = Portfolio([house], weather=weather).evaluate(
+        study.renovation_packages(), directory=tmp_path / "direct"
+    ).rows
+
+    assert [(r["package"], r["year"]) for r in by_study] == [
+        (r["package"], r["year"]) for r in direct
+    ]
+    compared = 0
+    for mine, theirs in zip(by_study, direct, strict=True):
+        assert mine["status"] == theirs["status"] == "complete", mine["missing"]
+        assert mine["coverage"] == theirs["coverage"]
+        for name, value in theirs.items():
+            if isinstance(value, (int, float)) and not isinstance(value, bool):
+                assert mine[name] == pytest.approx(value, rel=1e-9), (theirs["package"], name)
+                compared += 1
+    for name in (
+        "delivered_kwh",
+        "carbon_b4_kgco2e",
+        "carbon_total_kgco2e",
+        "global_cost",
+        "carbon_payback_years",
+    ):
+        assert by_study[1][name] is not None, name
+    assert by_study[2]["cost_payback_years"] is not None
+    assert compared > 30

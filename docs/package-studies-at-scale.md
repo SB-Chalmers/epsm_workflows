@@ -106,7 +106,9 @@ samples inputs or compares packages, never both.
   years (at least two stages, years increasing).
 - `period_years` (1 to 100, default 50) is the assessment period. With a
   staged package or a `start_year`, the period runs from `start_year` (or
-  the first stage year) for `period_years` years.
+  the first stage year) for `period_years` years. Without either it starts in
+  2027, the first year of `Portfolio.evaluate`'s default period, so a study
+  with the default settings gives the same rows as `Portfolio.evaluate`.
 - `discount_rate` (0 to 0.2, default 0.03) is the real rate for costs.
 
 `WorkflowSpec.prepare(directory)` writes one portfolio case per building,
