@@ -1,3 +1,7 @@
+import pytest
+
+pytest.importorskip("pyarrow")
+
 from epsm_workflows.epc import (
     raw_certificate_rows,
     reporting_regime,
