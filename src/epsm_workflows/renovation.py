@@ -219,7 +219,7 @@ class RenovationTree:
         figure.tight_layout()
         return figure
 
-    def export(self, path):
+    def export(self, path, *, overwrite=False):
         """Write every evaluated state to a file; the extension chooses the format.
 
         Parameters
@@ -227,7 +227,10 @@ class RenovationTree:
         path : str or pathlib.Path
             ``.csv`` and ``.xlsx`` write the ``to_dataframe()`` table (Excel
             needs openpyxl). ``.json`` writes ``to_dict()``. The folder must
-            exist; an existing file is replaced.
+            exist.
+        overwrite : bool, optional
+            Replace an existing file. False by default: an existing file is
+            refused and left unchanged.
 
         Returns
         -------
@@ -238,14 +241,16 @@ class RenovationTree:
         suffix = path.suffix.lower()
         if not path.parent.is_dir():
             raise FileNotFoundError(f"Folder does not exist: {path.parent}")
+        if suffix not in {".csv", ".xlsx", ".json"}:
+            raise ValueError(f"Cannot export to {path.suffix!r}; use .csv, .xlsx or .json")
+        if path.exists() and not overwrite:
+            raise FileExistsError(f"{path} exists; pass overwrite=True to replace it")
         if suffix == ".json":
             atomic_json(path, json_value(self.to_dict()))
         elif suffix == ".csv":
             self.to_dataframe().to_csv(path, index=False)
-        elif suffix == ".xlsx":
-            self.to_dataframe().to_excel(path, index=False)
         else:
-            raise ValueError(f"Cannot export to {path.suffix!r}; use .csv, .xlsx or .json")
+            self.to_dataframe().to_excel(path, index=False)
         return path
 
     def summary(self):

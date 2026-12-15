@@ -132,6 +132,9 @@ def test_renovation_tree_has_the_shared_results_shape(tmp_path):
     assert len(saved["nodes"]) == len(tree.nodes)
     with pytest.raises(ValueError, match="csv"):
         tree.export(tmp_path / "tree.txt")
+    with pytest.raises(FileExistsError):
+        tree.export(tmp_path / "tree.csv")
+    tree.export(tmp_path / "tree.csv", overwrite=True)
     with pytest.raises(FileNotFoundError):
         tree.export(tmp_path / "missing" / "tree.csv")
 

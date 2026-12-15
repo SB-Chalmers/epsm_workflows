@@ -76,7 +76,7 @@ tree = optimise_renovations(
 tree.table()                    # the Pareto front, lowest energy first
 tree.to_dataframe()             # every evaluated state, with feasibility and reasons
 tree.plot()                     # energy against carbon, as a Matplotlib figure
-tree.export("renovations.csv")  # also .xlsx and .json
+tree.export("renovations.csv")  # also .xlsx and .json; refuses to overwrite
 ```
 
 Supply an authored EPSM Building, weather, explicit assessment settings and executable Data
