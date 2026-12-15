@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import pytest
 
 epsm = pytest.importorskip("epsm")
-from epsm_core import CompilerSettings, HourlyOutputRequest
+from epsm_core.settings import CompilerSettings, HourlyOutputRequest
 
 from epsm_workflows import execution, integration
 from epsm_workflows.records import json_value

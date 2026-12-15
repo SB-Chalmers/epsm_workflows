@@ -60,7 +60,7 @@ def test_area_and_context_use_owner_operations_after_sampled_geometry():
     workflow.vary("geometry.storeys", choices=[2, 4], kind="integer")
     report = workflow.preview(check_ready=False)
     assert report["ready"], report["diagnostics"]
-    from epsm_core import synthetic_context
+    from epsm_core.context import synthetic_context
 
     for row in report["cases"]:
         candidate = Building.from_dict(row["building"])

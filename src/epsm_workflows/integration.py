@@ -14,7 +14,7 @@ def _simulation_options(simulation):
         options.get("engine", "energyplus") == "energyplus"
         and options.get("settings") is not None
     ):
-        from epsm_core import CompilerSettings
+        from epsm_core.settings import CompilerSettings
 
         options["settings"] = CompilerSettings.model_validate(options["settings"])
     return options

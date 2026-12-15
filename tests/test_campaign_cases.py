@@ -22,7 +22,9 @@ def study_for(epw):
 
 
 def test_every_family_yields_ready_buildings_with_solved_envelope(calendar_epw, core_solves_u_values):
-    from epsm_core import Building, Weather, preflight_energyplus, thermal_construction
+    from epsm_core import Building, Weather
+    from epsm_core.building_adapter import thermal_construction
+    from epsm_core.preflight import preflight_energyplus
 
     study = study_for(calendar_epw)
     catalog = {"malmo_tmy": {"path": str(calendar_epw), "sha256": "x", "kind": "tmy", "site": "malmo", "calendar_year": 2018}}
@@ -55,7 +57,8 @@ def test_every_family_yields_ready_buildings_with_solved_envelope(calendar_epw, 
 
 
 def test_facade_wwr_follows_cardinal_direction_and_tiny_facades_stay_opaque():
-    from epsm_core import Footprint, GeometrySpec
+    from epsm_core import Footprint
+    from epsm_core.specs import GeometrySpec
 
     geometry = GeometrySpec.from_footprint(Footprint.rectangle(20, 10), storeys=2, storey_height_m=3)
     p = {"wwr_north": 0.1, "wwr_east": 0.2, "wwr_south": 0.3, "wwr_west": 0.4, "window_u": 1.2, "shgc": 0.5}
@@ -77,7 +80,8 @@ def test_normalized_scene_adopts_core_footprint_cleanup():
     """A rotated outline that Core's 1 cm cleanup would alter is stored already cleaned."""
     from shapely.geometry import Polygon
 
-    from epsm_core import Building, ContextSpec
+    from epsm_core import Building
+    from epsm_core.specs import ContextSpec
     from epsm_workflows.campaign.geometry import normalize_scene
 
     # A 7 mm kink on the long edge: inside Core's 1 cm simplification once rotated.

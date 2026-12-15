@@ -225,7 +225,8 @@ def test_explicit_resolution_uses_public_geometry_and_supplied_weather(tmp_path)
 
 def test_owner_definitions_and_explicit_overrides_are_order_independent():
     from epsm import Building
-    from epsm_data import Archetype, OperatingProfile, archetype_to_dict
+    from epsm_data import Archetype, OperatingProfile
+    from epsm_data.catalogue import archetype_to_dict
 
     from epsm_workflows.bindings import apply_bindings
 
