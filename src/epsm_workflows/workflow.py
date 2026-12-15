@@ -398,7 +398,8 @@ class WorkflowSpec:
         )
         try:
             from pydantic import TypeAdapter
-            from smhi2epw import MorphConfig, WeatherLocation
+            from smhi2epw.batch import WeatherLocation
+            from smhi2epw.morphing import MorphConfig
         except ImportError:
             schema["x-epsm-weather-acquisition"] = {
                 "status": "unavailable",
@@ -1565,7 +1566,9 @@ def _resolve_typical_year(row, directory):
 def _resolve_weather_batch(row, directory, *, subject_ids):
     """Use the owner's batch manifest and receipts to retain weather case axes."""
     from epsm_core import Weather
-    from smhi2epw import MorphConfig, WeatherLocation, compile_amy_batch
+    from smhi2epw import compile_amy_batch
+    from smhi2epw.batch import WeatherLocation
+    from smhi2epw.morphing import MorphConfig
     from smhi2epw.io import file_sha256, read_json
 
     request = row["request"]
