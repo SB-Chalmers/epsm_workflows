@@ -44,6 +44,13 @@ stored token). Development checks now install the built wheel in a fresh environ
 
 ## Other changes
 
+Campaign RC runs now use RC's own defaults, as `epsm_rc.RCEngine()` does: ISO 13370
+ground with the slab-edge loss, and the ground conductance multiplier only where
+ISO 13370 cannot resolve the foundation (#80). Each RC result records the ground method
+used, and the shard policy label is now `epsm_rc_defaults_iso13370_v1`. Results are not
+comparable with shards from the earlier `epsm_rc_5r1c_v1` label (ISO 13790 5R1C with
+the multiplier), and `finalize` refuses to merge shards with different labels.
+
 Every supported study input now changes the model it is applied to, or is refused
 (#76, #77, #78). On record-assembled buildings, building-wide `geometry.roof` inputs
 also reach each building part's own roof, and setting `operation.occupant_activity_w`

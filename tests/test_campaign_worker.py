@@ -96,7 +96,6 @@ def test_strict_failure_pauses_and_bundles_diagnostics(tmp_path, calendar_epw, m
 
 
 def test_excluded_case_is_skipped_and_the_task_counts_as_finished(tmp_path, calendar_epw, monkeypatch):
-    from test_campaign_store import fake_bundle
 
     from epsm_workflows.campaign.slurm import finished_task
 
@@ -141,30 +140,44 @@ def test_changed_weather_is_refused(tmp_path, calendar_epw, monkeypatch):
         worker.run_task(root, "pilot-0000", "/opt/energyplus", rc=False)
 
 
-def test_run_rc_acknowledges_rc_approximations_and_records_preflight(monkeypatch, tmp_path):
-    """epsm_rc refuses silent approximations; the worker names them and keeps the diagnostics."""
+def test_run_rc_uses_rc_engine_defaults_and_records_ground_method(monkeypatch, tmp_path):
+    """Campaign RC runs as a default RCEngine and records the ground method each building used."""
     import sys
 
-    captured = {}
+    from epsm_core import Readiness
 
-    class Settings:
-        def __init__(self, **choices):
-            captured["choices"] = choices
+    created = []
 
-    def preflight(building, *, weather, settings):
-        return {"ready": building != "unready", "diagnostics": [{"code": "rc_ground", "message": "kiva"}]}
+    class Engine:
+        def __init__(self, *args, **kwargs):
+            created.append((args, kwargs))
 
-    def simulate_building(building, *, weather, directory, settings):
-        return SimpleNamespace(hourly={"space_heating_demand_kwh": [1.0] * 8760, "cooling_demand_kwh": [0.0] * 8760},
-                               scalars={"peak_kw": 2.0, "label": "x"}, diagnostics={"ok": True})
+        def check(self, building, *, weather):
+            return Readiness(unsupported=("kiva",) if building == "unready" else ())
 
-    monkeypatch.setitem(sys.modules, "epsm_rc", SimpleNamespace(RCSettings=Settings, preflight=preflight,
-                                                                simulate_building=simulate_building))
+        def run(self, building, *, weather, directory):
+            return SimpleNamespace(
+                hourly={"space_heating_demand_kwh": [1.0] * 8760, "cooling_demand_kwh": [0.0] * 8760},
+                scalars={"peak_kw": 2.0, "label": "x"},
+                diagnostics={"ground_reduction": {"effective_method": "conductance_multiplier"}},
+            )
+
+    monkeypatch.setitem(sys.modules, "epsm_rc", SimpleNamespace(RCEngine=Engine))
     arrays, meta = worker.run_rc("unready", "weather", tmp_path)
-    assert arrays is None and meta["skipped"][0]["code"] == "rc_ground" and meta["rc_settings"] == worker.RC_SETTINGS
+    assert arrays is None and meta["skipped"]["unsupported"] == ["kiva"] and meta["rc_policy"] == worker.RC_POLICY
     arrays, meta = worker.run_rc("ready", "weather", tmp_path)
-    assert captured == {"choices": {**worker.RC_MODEL, **worker.RC_SETTINGS}}
-    assert worker.RC_MODEL["thermal_model"] == "iso13790_5r1c"
-    assert set(worker.RC_SETTINGS) == {"airflow_policy", "ground_policy", "self_shadowing_policy"}
+    assert created == [((), {}), ((), {})]
     assert len(arrays[0]) == 8760 and meta["scalars"]["space_heating_demand_kwh"] == 8760.0
     assert meta["scalars"]["peak_kw"] == 2.0 and "label" not in meta["scalars"] and meta["rc_policy"] == worker.RC_POLICY
+    assert meta["ground_method"] == "conductance_multiplier"
+
+
+def test_rc_settings_follow_rc_engine_defaults():
+    """The recorded settings are RC's own defaults: ISO 13370 ground, multiplier fallback."""
+    engine = pytest.importorskip("epsm_rc.engine")
+    if not hasattr(engine, "FALLBACK_SETTINGS"):
+        pytest.skip("epsm_rc without the ISO 13370 default")
+    recorded = worker.rc_settings()
+    assert recorded == {"settings": engine.DEFAULT_SETTINGS, "fallback_settings": engine.FALLBACK_SETTINGS}
+    assert recorded["settings"]["ground_policy"] == "iso13370_periodic_approximation"
+    assert recorded["fallback_settings"]["ground_policy"] == "conductance_multiplier"

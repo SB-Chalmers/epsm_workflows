@@ -68,8 +68,9 @@ def fake_result(ordinal):
     return SimpleNamespace(run_id=f"run-{ordinal}", scalars=scalars, hourly=hourly, diagnostics={"accepted": True})
 
 
-def write_shard(root, task_id, rows, campaign_id, *, rc=False):
-    shard = store.open_shard(root / "shards" / f"{task_id}.duckdb", task_id, campaign_id, {"packages": {}})
+def write_shard(root, task_id, rows, campaign_id, *, rc=False, rc_policy=None):
+    runtime = {"packages": {}, "rc_policy": rc_policy}
+    shard = store.open_shard(root / "shards" / f"{task_id}.duckdb", task_id, campaign_id, runtime)
     for ordinal, case_id in rows:
         result = fake_result(ordinal)
         heating, cooling, dhw = store.validated_arrays(result)
@@ -192,6 +193,16 @@ def test_excluded_case_with_a_result_fails_finalize(tmp_path, calendar_epw):
     fake_bundle(root, "pilot-0001", 1, "EXTERNAL_ENVIRONMENT_FAILURE: timeout")
     store.exclude_case(root, 1, "late exclusion")
     with pytest.raises(ValueError, match="Excluded cases have results"):
+        store.finalize(root, tmp_path / "x.duckdb")
+
+
+def test_finalize_refuses_shards_with_different_rc_policies(tmp_path, calendar_epw):
+    root, catalog = frozen(tmp_path, calendar_epw)
+    study = study_for(calendar_epw, tmp_path)
+    receipt = store.create_plan(root, study, stub_cases(2, ["a_tmy"]), catalog, {"study_id": study.id})
+    write_shard(root, "pilot-0000", [(0, "c0")], receipt["campaign_id"], rc=True, rc_policy="epsm_rc_5r1c_v1")
+    write_shard(root, "pilot-0001", [(1, "c1")], receipt["campaign_id"], rc=True, rc_policy="epsm_rc_defaults_iso13370_v1")
+    with pytest.raises(ValueError, match="different policies"):
         store.finalize(root, tmp_path / "x.duckdb")
 
 

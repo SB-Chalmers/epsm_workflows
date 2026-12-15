@@ -8,7 +8,16 @@ row, so the stock study keeps the old parameter diversity on new geometry.
 
 Install the authoring extra locally: `pip install "epsm_workflows[campaign]"`.
 Vera needs only `epsm_core`, `epsm_data`, `duckdb`, `numpy` and EnergyPlus 24.2;
-`epsm_rc` is optional and adds hourly RC results next to EnergyPlus.
+`epsm_rc` is optional and adds hourly RC results next to EnergyPlus. RC runs as
+`epsm_rc.RCEngine()` does by default: RC's default model with ISO 13370 ground
+including the slab-edge loss, and the ground conductance multiplier only for
+foundations ISO 13370 cannot resolve. `rc_diagnostics.ground_method` records the
+method each building used, and each shard's runtime records the policy label
+`epsm_rc_defaults_iso13370_v1` and the settings. Shards with different RC policy
+labels, such as the earlier `epsm_rc_5r1c_v1` (ISO 13790 5R1C with multiplier
+ground), are refused by `finalize`, so the two are never merged as one dataset.
+It needs an epsm_rc with the ISO 13370 default (`epsm_rc.engine.FALLBACK_SETTINGS`);
+with an older RC the campaign runs without RC.
 
 ## Study kinds
 

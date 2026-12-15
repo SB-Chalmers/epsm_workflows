@@ -24,27 +24,30 @@ import duckdb
 import numpy as np
 
 from ..records import atomic_json, canonical, exclusive_lock
-from .store import load_exclusions, open_shard, plan_info, publish_shard, task_rows, validated_arrays
+from .store import (
+    load_exclusions,
+    open_shard,
+    plan_info,
+    publish_shard,
+    task_rows,
+    validated_arrays,
+)
 from .weather import file_sha256
 
-# Label recorded with every shard. The campaign keeps the ISO 13790 5R1C choices of RC's
-# former ``epsm_rc_5r1c_v1`` profile, spelled out below, so results stay comparable across
-# shards run before and after RC 0.12.0 (whose default model is ISO 52016-1).
-RC_POLICY = "epsm_rc_5r1c_v1"
-RC_MODEL = {
-    "thermal_model": "iso13790_5r1c",
-    "window_optics": "constant_shgc",
-    "solar_time": "hour_start",
-    "heat_recovery": "always",
-}
-# epsm_rc refuses to approximate silently; these acknowledge what the 5R1C model omits for
-# every campaign building: supply-temperature limits, Kiva/prescribed ground coupling and
-# self-shadowing of L, U and courtyard footprints (context shading is still modelled).
-RC_SETTINGS = {
-    "airflow_policy": "sensible_only_unlimited_supply",
-    "ground_policy": "conductance_multiplier",
-    "self_shadowing_policy": "ignore",
-}
+# Label recorded with every shard. Campaigns run RC as ``epsm_rc.RCEngine()`` does by
+# default: RC's default model with ISO 13370 ground including the slab-edge loss, and the
+# ground conductance multiplier only for foundations ISO 13370 cannot resolve. Each result
+# records the ground method that was used. Shards from the earlier ``epsm_rc_5r1c_v1``
+# label (ISO 13790 5R1C, multiplier ground) are not comparable, and ``finalize`` refuses
+# to merge shards that carry different labels.
+RC_POLICY = "epsm_rc_defaults_iso13370_v1"
+
+
+def rc_settings():
+    """The settings and fallback a default ``RCEngine`` uses, as recorded with results."""
+    from epsm_rc.engine import DEFAULT_SETTINGS, FALLBACK_SETTINGS
+
+    return {"settings": DEFAULT_SETTINGS, "fallback_settings": FALLBACK_SETTINGS}
 
 
 def runtime_identity(energyplus):
@@ -65,13 +68,15 @@ def runtime_identity(energyplus):
         "energyplus": {
             name: getattr(compiler, name, None) for name in ("engine_hash", "schema_hash", "version")
         },
-        "rc_policy": RC_POLICY if packages["epsm_rc"] else None,
+        "rc_policy": RC_POLICY if rc_available() else None,
+        "rc_settings": rc_settings() if rc_available() else None,
     }
 
 
 def rc_available():
+    """Whether an epsm_rc with the ISO 13370 default and its fallback is installed."""
     try:
-        import epsm_rc  # noqa: F401
+        from epsm_rc.engine import FALLBACK_SETTINGS  # noqa: F401
     except ImportError:
         return False
     return True
@@ -79,13 +84,14 @@ def rc_available():
 
 def run_rc(building, weather, directory):
     """Hourly RC heating and cooling for the same building; None when unsupported."""
-    from epsm_rc import RCSettings, preflight, simulate_building
+    from epsm_rc import RCEngine
 
-    settings = RCSettings(**RC_MODEL, **RC_SETTINGS)
-    report = preflight(building, weather=weather, settings=settings)
-    if not report["ready"]:
-        return None, {"skipped": report["diagnostics"], "rc_policy": RC_POLICY, "rc_settings": RC_SETTINGS}
-    result = simulate_building(building, weather=weather, directory=directory, settings=settings)
+    engine = RCEngine()
+    meta = {"rc_policy": RC_POLICY}
+    readiness = engine.check(building, weather=weather)
+    if not readiness.ready:
+        return None, {"skipped": readiness.to_dict(), **meta}
+    result = engine.run(building, weather=weather, directory=directory)
     arrays = [np.asarray(result.hourly[name], dtype=float) for name in ("space_heating_demand_kwh", "cooling_demand_kwh")]
     for values in arrays:
         if len(values) != 8760 or not np.isfinite(values).all():
@@ -95,7 +101,13 @@ def run_rc(building, weather, directory):
         "cooling_demand_kwh": float(arrays[1].sum()),
         **{k: float(v) for k, v in result.scalars.items() if isinstance(v, (int, float))},
     }
-    return arrays, {"scalars": scalars, "diagnostics": result.diagnostics, "rc_policy": RC_POLICY, "rc_settings": RC_SETTINGS}
+    ground = result.diagnostics.get("ground_reduction") or {}
+    return arrays, {
+        "scalars": scalars,
+        "diagnostics": result.diagnostics,
+        "ground_method": ground.get("effective_method"),
+        **meta,
+    }
 
 
 def diagnostic_bundle(root, task_id, ordinal, scratch, exc):
@@ -227,7 +239,7 @@ def run_task(root, task_id, energyplus, *, timeout=1800, checkpoint_runs=8, chec
                         try:
                             rc_arrays, rc_meta = run_rc(building, weather, scratch / "rc")
                         except Exception as exc:  # noqa: BLE001 - RC evidence is optional; keep the EnergyPlus row.
-                            rc_meta = {"error": str(exc), "rc_policy": RC_POLICY, "rc_settings": RC_SETTINGS}
+                            rc_meta = {"error": str(exc), "rc_policy": RC_POLICY}
                         rc_seconds = time.monotonic() - rc_started
                     shard.execute("BEGIN")
                     shard.execute(
