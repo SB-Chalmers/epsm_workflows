@@ -215,7 +215,7 @@ def test_batch_resolution_retains_owner_receipts_assignments_and_future_axes(
                         "amy_path": str(baseline),
                         "status": "completed",
                         "provenance_path": str(baseline_receipt),
-                        "morphed": [asdict(morphed)],
+                        "morphed": [{**asdict(morphed), "output_path": morphed.path}],
                     }
                 ],
             }
@@ -224,8 +224,8 @@ def test_batch_resolution_retains_owner_receipts_assignments_and_future_axes(
     compiled = CompileResult(str(baseline), 8760, None, 0, None, ProcessingReport())
     calls = []
 
-    def compile_batch(locations, years, output_dir, **options):
-        calls.append((locations, years, output_dir, options))
+    def compile_batch(locations, years, directory, **options):
+        calls.append((locations, years, directory, options))
         return BatchResult([compiled], [morphed], str(manifest))
 
     monkeypatch.setattr(smhi2epw, "compile_amy_batch", compile_batch)

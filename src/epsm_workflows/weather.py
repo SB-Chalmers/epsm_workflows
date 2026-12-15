@@ -48,7 +48,7 @@ def compile_measurement_weather(
         raise FileExistsError("Use a fresh weather artifact directory")
     config = EPWConfig(
         year=year,
-        output_path=str(output),
+        path=str(output),
         latitude=latitude,
         longitude=longitude,
         station_id=station_id,
@@ -60,8 +60,8 @@ def compile_measurement_weather(
         cache_dir=str(directory / "raw-cache"),
     )
     result = (compiler or compile_epw)(config)
-    calendar = validate_epw_calendar(result.output_path, year)
-    climate = climate_from_epw(result.output_path, calendar_year=year)
+    calendar = validate_epw_calendar(result.path, year)
+    climate = climate_from_epw(result.path, calendar_year=year)
     report = dict(
         measurement_start=str(start),
         measurement_end=str(end),

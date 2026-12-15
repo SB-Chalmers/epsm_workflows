@@ -31,7 +31,7 @@ plan.results()    # one verified result per case, in prepared order
 
 A stopped run continues where it left off: call `workflow.run(...)` again, or
 `Plan("outputs/study").run()`. `plan.status()`, `plan.cancel()` and `plan.resume()`
-work on the same directory. `validate` lists authoring requirements only, `preview`
+work on the same directory. `check(cases=False)` lists authoring requirements only, `preview`
 also returns the expanded cases, and `prepare` freezes the cases without running
 them, for the Vera executor.
 The same typed definitions generate template JSON, `WorkflowSpec.schema()` and
