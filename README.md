@@ -46,6 +46,8 @@ weather and explicit assessment settings as shown in the workflow guide.
 ## Documentation
 
 - [Detailed guide](docs/guide.md)
+- [Package studies at scale](docs/package-studies-at-scale.md): buildings × packages × stages
+  locally and on Vera, resuming, ground defaults and why results are not merged
 - [Study authoring](docs/study-authoring.md)
 - [Reusable workflows and execution](docs/reusable-workflows.md)
 - [Vera training-data campaigns](docs/campaigns.md)
