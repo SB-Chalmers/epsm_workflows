@@ -27,6 +27,13 @@ File reading and writing has one home, `epsm_workflows.io`: JSON records, atomic
 record replacement and run locks. The modules that used to open files themselves now
 call it, and JSON files are always read and written as UTF-8 (#101).
 
+A workflow file can compare renovation packages. The new optional `renovation`
+section lists up to eight packages (catalogue packages, catalogue measures or
+staged packages), the assessment period and the discount rate; `prepare()` then
+writes one portfolio case per building, weather file and engine, and
+`read_portfolio_results` joins the rows. EPSM Studio uses it for package studies
+([Package studies at scale](docs/package-studies-at-scale.md#from-a-workflow-file), #106).
+
 ## Renamed or removed
 
 The top level of `epsm_workflows` is now a short list: `WorkflowSpec`, `Plan`,

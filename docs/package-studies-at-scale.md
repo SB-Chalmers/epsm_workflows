@@ -76,6 +76,44 @@ Packages must name catalogue measure IDs. A measure you authored in Python is
 refused until it is in a renovation catalogue, because a case has to be rebuilt
 from its stored form on another machine.
 
+## From a workflow file
+
+A workflow file can ask for the same comparison with a `renovation` section, so
+a study that EPSM Studio or another tool wrote runs through this route without
+Python. The section replaces `parameters` and `scenarios`: a workflow either
+samples inputs or compares packages, never both.
+
+```json
+"renovation": {
+  "packages": [
+    {"kind": "standard", "package_id": "envelope"},
+    {"kind": "measures", "name": "Walls only",
+     "measures": ["insulate_wall.stone_wool_200"]},
+    {"kind": "staged", "name": "Walls now, heat pump later", "stages": [
+      {"year": 2027, "package": {"kind": "measures", "name": "Walls",
+                                 "measures": ["insulate_wall.stone_wool_200"]}},
+      {"year": 2035, "package": {"kind": "standard", "package_id": "heat_pump"}}
+    ]}
+  ],
+  "period_years": 30,
+  "start_year": 2027,
+  "discount_rate": 0.03
+}
+```
+
+- `packages`: one to eight. `standard` names a catalogue package,
+  `measures` names catalogue measure IDs, `staged` puts single packages in
+  years (at least two stages, years increasing).
+- `period_years` (1 to 100, default 50) is the assessment period. With a
+  staged package or a `start_year`, the period runs from `start_year` (or
+  the first stage year) for `period_years` years.
+- `discount_rate` (0 to 0.2, default 0.03) is the real rate for costs.
+
+`WorkflowSpec.prepare(directory)` writes one portfolio case per building,
+weather file and engine, with the engine's `engine_settings`.
+`run_local(directory)` runs them and `read_portfolio_results(directory)`
+joins the rows into the `PortfolioResults` described above (#106).
+
 ## Stopping and resuming
 
 A plan never changes once written. Each case's result and every attempt are
