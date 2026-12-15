@@ -1,5 +1,13 @@
 # Unreleased
 
+Window U-value and WWR inputs now change the model (#66). On drawn and record
+buildings, per-facade WWR overrides from record assembly hid `facade.wwr`, and on
+every building with windows the window elements hid `facade.glazing`: the inputs
+changed the document but EnergyPlus ran the same model. Building-wide facade inputs
+now apply to every facade override, glazing inputs reach the window elements, and
+`validate()` and `prepare()` refuse a parameter that changes no selected building
+(`ineffective_parameter`, compared with the new `bindings.effective_physical_hash`).
+
 Synthetic and drawn subjects take an optional `model` (building type, construction
 year, heating system, optional renovation state and ventilation). `resolve_inputs()`
 then assembles them with epsm's `ubem_v1` record policy, so they prepare and run like
