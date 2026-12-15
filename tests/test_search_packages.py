@@ -55,10 +55,12 @@ def test_catalogue_combinations_become_packages(renovations):
 
 def test_a_package_that_does_not_fit_is_rejected_with_the_reason(renovations):
     building = epsm.Building(preset="illustrative-reference")
-    roof = epsm.RenovationPackage("Roof boards", [["insulate_roof.roof_stone_wool_board_150"]])
-    tree = optimise_renovations(building, renovations, packages=[roof], budget=3, evaluator=evaluate)
+    # Attic fill needs a cold attic; the reference building has a compact roof. (Roof
+    # boards fit compact roofs since epsm_core#176, so they no longer serve here.)
+    attic = epsm.RenovationPackage("Attic fill", [["insulate_roof.attic_cellulose_300"]])
+    tree = optimise_renovations(building, renovations, packages=[attic], budget=3, evaluator=evaluate)
     assert len(tree.nodes) == 1
-    assert "no ROOF elements" in tree.rejected[0]["reason"]
+    assert "roof (compact)" in tree.rejected[0]["reason"]
 
 
 def test_heat_pump_packages_use_the_design_outdoor_temperature(renovations):
