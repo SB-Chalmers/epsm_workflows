@@ -12,6 +12,8 @@ import epsm_core
 from epsm import Portfolio, RenovationPackage, StagedPackage
 from shapely.geometry import box
 
+from epsm_rc.engine import DEFAULT_SETTINGS
+
 from epsm_workflows import WorkflowSpec
 from epsm_workflows.execution import run_local
 from epsm_workflows.portfolio import (
@@ -69,14 +71,7 @@ def spec():
             "weather": [{"id": "goteborg", "weather": weather.to_dict()}],
             "engines": ["epsm_rc"],
             # Studio's RC settings: RC's own defaults, written out.
-            "engine_settings": {
-                "epsm_rc": {
-                    "settings": {
-                        "airflow_policy": "sensible_only_unlimited_supply",
-                        "ground_policy": "iso13370_periodic_approximation",
-                    }
-                }
-            },
+            "engine_settings": {"epsm_rc": {"settings": dict(DEFAULT_SETTINGS)}},
             "renovation": RENOVATION,
         }
     )
@@ -157,3 +152,4 @@ def test_prepare_and_run_give_portfolio_rows(spec, tmp_path):
         ("Walls now, heat pump later", 2),
     ]
     assert rows[3]["year"] == 2035
+    assert {r["status"] for r in rows} == {"complete"}, [r["missing"] for r in rows]
