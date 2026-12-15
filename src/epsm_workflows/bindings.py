@@ -39,7 +39,10 @@ ALIASES = {
 }
 
 PLANNED = {
-    "geometry.detailed_zoning": "Arbitrary drawn thermal-zone authoring is not available in the current public Core model.",
+    "geometry.detailed_zoning": (
+        "Drawn thermal zones are not offered: zoning is rule-based from building data "
+        "(per storey, or stacked use zoning for mixed-use records in epsm, ModelPolicy(zoning='stacked'))."
+    ),
     "operation.window_opening.behavior": "Behavioral opening is a separate method; scheduled natural exchange remains available.",
 }
 
