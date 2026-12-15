@@ -330,6 +330,9 @@ class RenovationSettings(_Definition):
     def period(self):
         """``epsm.evaluate``'s period: a number of years, or calendar years when dated.
 
+        ``epsm.evaluate`` counts a number of years from the first year of its
+        default period (2027), so an undated study equals its default.
+
         Staged packages need calendar years; the period then starts in
         ``start_year``, or in the first stage's year when it is not given.
         """
