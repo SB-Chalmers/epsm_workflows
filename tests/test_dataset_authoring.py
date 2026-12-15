@@ -5,6 +5,9 @@ from importlib.resources import files
 from pathlib import Path
 
 import pytest
+
+pytest.importorskip("epsm")
+
 from epsm import Building
 from epsm_core import Weather
 from epsm_data.domain import BuildingElement as Role

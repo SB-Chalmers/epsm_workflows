@@ -5,6 +5,36 @@ from pathlib import Path
 
 import pytest
 
+# Packages some tests use that the development checks do not install. A test that
+# needs one is skipped where it is missing and runs wherever it is installed.
+OPTIONAL_PACKAGES = ("epsm", "epsm_rc", "pyarrow")
+
+
+def _skip_when_optional_package_is_missing(error):
+    from importlib.util import find_spec
+
+    name = (error.name or "").split(".")[0]
+    if name in OPTIONAL_PACKAGES and find_spec(name) is None:
+        pytest.skip(f"{name} is not installed")
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_setup(item):
+    try:
+        return (yield)
+    except ModuleNotFoundError as error:
+        _skip_when_optional_package_is_missing(error)
+        raise
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_call(item):
+    try:
+        return (yield)
+    except ModuleNotFoundError as error:
+        _skip_when_optional_package_is_missing(error)
+        raise
+
 
 def _tmyx_source():
     """A bundled TMYx EPW from the Core checkout, a sibling checkout or EPSM_TEST_EPW."""

@@ -3,6 +3,9 @@
 from importlib.resources import files
 
 import pytest
+
+pytest.importorskip("epsm")
+
 from epsm import Building
 from epsm_core import Weather
 
