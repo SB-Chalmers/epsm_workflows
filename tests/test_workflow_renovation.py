@@ -152,3 +152,10 @@ def test_prepare_and_run_give_portfolio_rows(spec, tmp_path):
     ]
     assert rows[3]["year"] == 2035
     assert {r["status"] for r in rows} == {"complete"}, [r["missing"] for r in rows]
+
+
+def test_the_packages_are_the_candidates_of_a_comparative_workflow(spec):
+    report = spec.check(cases=False)
+    assert "missing_candidates" not in {
+        issue["code"] for issue in report["diagnostics"]
+    }

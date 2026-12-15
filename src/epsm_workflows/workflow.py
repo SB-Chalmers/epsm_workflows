@@ -811,7 +811,7 @@ class WorkflowSpec:
                 "sampling.correlation",
                 "Only independent marginal sampling is available",
             )
-        if d.template == "comparative" and not d.parameters and not d.scenarios:
+        if d.template == "comparative" and not d.parameters and not d.scenarios and d.renovation is None:
             issue(
                 "missing_candidates",
                 "scenarios",
