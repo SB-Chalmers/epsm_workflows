@@ -15,15 +15,7 @@ from importlib.resources import files
 from uuid import NAMESPACE_URL, uuid5
 
 from epsm_data import Component, ConstructionSet, Element, Layer
-from epsm_data.domain import (
-    BuildingElement,
-    LayerMaterial,
-    LayerSlot,
-    OpaqueMaterial,
-    Roughness,
-    ShearingLayer,
-    WindowElement,
-)
+from epsm_data.domain import BuildingElement, LayerMaterial, LayerSlot, OpaqueMaterial, Roughness, ShearingLayer, WindowElement
 
 ARCHETYPE = "epsm_campaign"
 # Role -> (insulation layer index to solve, parts). ``None`` depths are sampled.
