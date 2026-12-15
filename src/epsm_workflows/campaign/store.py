@@ -562,6 +562,14 @@ def finalize(root, destination, *, study_name="campaign"):
         out.execute(f"INSERT INTO run_ids SELECT ordinal,run_id FROM {alias}.results")
         out.execute(f"INSERT INTO task_runtimes SELECT task_id,runtime FROM {alias}.identity")
         out.execute(f"DETACH {alias}")
+    rc_policies = sorted(
+        row[0]
+        for row in out.execute(
+            "SELECT DISTINCT json_extract_string(runtime,'$.rc_policy') p FROM task_runtimes WHERE p IS NOT NULL"
+        ).fetchall()
+    )
+    if len(rc_policies) > 1:
+        raise ValueError(f"Shards ran RC under different policies and cannot be merged: {rc_policies}")
     out.execute("UPDATE runs SET run_id=x.run_id FROM run_ids x WHERE runs.ordinal=x.ordinal")
     out.execute("DROP TABLE run_ids")
     expected = out.execute("SELECT count(*) FROM runs").fetchone()[0]
