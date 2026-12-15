@@ -200,10 +200,15 @@ def test_real_rc_and_automatic_lca_renovation_tree(tmp_path):
 
 def test_builtin_search_rejects_changed_weather_or_runtime(tmp_path, monkeypatch):
     """Resume validates inputs before bypassing the calculation cache."""
+    from importlib.resources import files
+
     from epsm import provenance
 
+    pytest.importorskip("epsm_rc")
+    # Weather is read and validated before the search starts, so use a complete EPW.
+    source = (files("epsm_rc") / "data/epw/goteborg.epw").read_text(encoding="utf-8")
     weather = tmp_path / "weather.epw"
-    weather.write_text("LOCATION,Test,Test,SWE,SYNTHETIC,0,57,12,1,20\n")
+    weather.write_text(source, encoding="utf-8")
     baseline = epsm.Building()
     calls = []
 
@@ -225,10 +230,15 @@ def test_builtin_search_rejects_changed_weather_or_runtime(tmp_path, monkeypatch
     original = optimise_renovations(baseline, **options)
     resumed = optimise_renovations(baseline, **options)
     assert original.id == resumed.id and len(calls) == 1
-    weather.write_text(weather.read_text() + "COMMENTS 1,Changed evidence\n")
+    lines = source.splitlines(keepends=True)
+    changed = [
+        'COMMENTS 2,"Changed evidence"\n' if line.startswith("COMMENTS 2,") else line
+        for line in lines
+    ]
+    weather.write_text("".join(changed), encoding="utf-8")
     with pytest.raises(ValueError, match="configuration"):
         optimise_renovations(baseline, **options)
-    weather.write_text("LOCATION,Test,Test,SWE,SYNTHETIC,0,57,12,1,20\n")
+    weather.write_text(source, encoding="utf-8")
     original_implementation = provenance.implementation_identity
     monkeypatch.setattr(
         provenance,
