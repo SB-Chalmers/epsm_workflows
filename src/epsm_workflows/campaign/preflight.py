@@ -9,7 +9,8 @@ from pathlib import Path
 
 import duckdb
 
-from ..records import atomic_json, canonical
+from ..io import atomic_json, read_json
+from ..records import canonical
 from .store import plan_info
 
 _COMPILER = None
@@ -45,7 +46,7 @@ def _weather(weather_id):
     if weather_id not in _WEATHERS:
         from epsm_core import Weather
 
-        item = json.loads((_ROOT / "weather.json").read_text())[weather_id]
+        item = read_json(_ROOT / "weather.json")[weather_id]
         _WEATHERS[weather_id] = Weather.from_epw(_ROOT / item["path"], calendar_year=item["calendar_year"])
     return _WEATHERS[weather_id]
 
@@ -136,7 +137,7 @@ def require_preflight(root, energyplus=None):
     receipt_path = root / "preflight.json"
     if not receipt_path.exists():
         raise ValueError("Run preflight before submitting")
-    receipt = json.loads(receipt_path.read_text())
+    receipt = read_json(receipt_path)
     if receipt["failed"] or receipt["compiled"] != receipt["expected"]:
         raise ValueError("Preflight did not pass for every case")
     if energyplus is not None:

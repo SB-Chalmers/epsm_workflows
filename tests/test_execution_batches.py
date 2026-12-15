@@ -81,7 +81,7 @@ def test_selected_batch_still_rejects_a_changed_runtime(tmp_path, monkeypatch):
 
 
 def test_overlapping_selection_skips_locked_and_completed_cases(tmp_path):
-    from epsm_workflows.records import exclusive_lock
+    from epsm_workflows.io import exclusive_lock
 
     plan(tmp_path)
     with exclusive_lock(tmp_path / "locks/000001.lock"):

@@ -2,7 +2,6 @@
 """Procedural footprint families, frozen real footprints and scene normalization."""
 from __future__ import annotations
 
-import json
 import math
 from pathlib import Path
 
@@ -12,7 +11,8 @@ from epsm_core.specs import ContextSpec
 from shapely.affinity import affine_transform, translate
 from shapely.geometry import Polygon, mapping, shape
 
-from ..records import atomic_json, digest
+from ..io import atomic_json, read_json
+from ..records import digest
 
 FOOTPRINT_FORMAT = "epsm-campaign-footprints/1"
 # Core tessellates upper floors into triangles between footprint vertices and rejects
@@ -187,7 +187,7 @@ def load_footprints(path):
     """Read a frozen footprint file; every entry carries its local-metre polygon."""
     if path is None:
         return []
-    data = json.loads(Path(path).read_text())
+    data = read_json(Path(path))
     if data.get("format") != FOOTPRINT_FORMAT:
         raise ValueError(f"Expected {FOOTPRINT_FORMAT} in {path}")
     footprints = []

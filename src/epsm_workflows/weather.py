@@ -1,12 +1,13 @@
 """Measurement-year weather coordination; EPC normalization remains a separate operation."""
 
 import hashlib
-import json
 from dataclasses import asdict
 from datetime import date
 from pathlib import Path
 
 from epsm_core.weather import climate_from_epw, validate_epw_calendar
+
+from .io import write_json
 
 
 def measurement_year(start, end):
@@ -73,7 +74,5 @@ def compile_measurement_weather(
         ).hexdigest(),
         comparison_note="Actual-year weather does not reproduce EPC normal-year or normal-use corrections",
     )
-    (directory / "weather-provenance.json").write_text(
-        json.dumps(report, indent=2, default=str, allow_nan=False)
-    )
+    write_json(directory / "weather-provenance.json", report, default=str)
     return climate, report

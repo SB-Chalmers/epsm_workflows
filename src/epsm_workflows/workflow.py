@@ -21,7 +21,8 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from ._events import event
 from .distributions import Marginal, distribution_from_dict, sample_quantile, uniform
-from .records import atomic_json, digest, json_value
+from .io import atomic_json, read_json
+from .records import digest, json_value
 
 logger = logging.getLogger(__name__)
 
@@ -1371,7 +1372,7 @@ class WorkflowSpec:
             )
         manifest = prepare(directory, cases, environment={"workflow_id": self.id})
         specfile = Path(directory) / "workflow.json"
-        if specfile.exists() and json.loads(specfile.read_text()) != self.to_dict():
+        if specfile.exists() and read_json(specfile) != self.to_dict():
             raise ValueError("Frozen workflow specification differs")
         atomic_json(specfile, self.to_dict())
         return manifest

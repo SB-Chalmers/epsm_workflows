@@ -17,7 +17,8 @@ from pathlib import Path
 
 from ._events import event
 from ._inspection import inspection
-from .records import atomic_json, digest, exclusive_lock, json_value, read_json
+from .io import atomic_json, exclusive_lock, read_json
+from .records import digest, json_value
 
 logger = logging.getLogger(__name__)
 
