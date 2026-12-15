@@ -15,12 +15,25 @@ from epsm_workflows.distributions import normal
 workflow = WorkflowSpec.template("monte_carlo", samples=20, seed=7)
 workflow.vary("facade.wwr", min=0.1, max=0.4,
               distribution=normal(mean=0.25, std=0.05), baseline=0.2)
-workflow.validate()  # reports the subjects and weather still required
+workflow.check()     # ready or not, with the subjects and weather still required
 ```
 
 Use `add_subject`, `add_weather`, `set` and `add_scenario` to author complete
-experiments. `preview` expands physical states and owner readiness without running
-engines; `prepare` freezes the exact cases for the existing local/Vera executor.
+experiments. `check()` says whether the study is ready and what is missing, without
+running engines. `run(directory)` then prepares the cases and runs them on this
+machine:
+
+```python
+plan = workflow.run("outputs/study", workers=2)
+plan              # Plan(directory='outputs/study', total=20, succeeded=20, ...)
+plan.results()    # one verified result per case, in prepared order
+```
+
+A stopped run continues where it left off: call `workflow.run(...)` again, or
+`Plan("outputs/study").run()`. `plan.status()`, `plan.cancel()` and `plan.resume()`
+work on the same directory. `validate` lists authoring requirements only, `preview`
+also returns the expanded cases, and `prepare` freezes the cases without running
+them, for the Vera executor.
 The same typed definitions generate template JSON, `WorkflowSpec.schema()` and
 input discovery. Studies owns the outer `Study` and permanent results archive.
 Existing callback designs below remain supported.
@@ -60,8 +73,10 @@ tree = optimise_renovations(
     directory="outputs/renovation-search",
     evaluation_options={"settings": rc_settings},
 )
-for node in tree.pareto:
-    print(node.action_ids, node.energy_kwh, node.carbon_kgco2e)
+tree.table()                    # the Pareto front, lowest energy first
+tree.to_dataframe()             # every evaluated state, with feasibility and reasons
+tree.plot()                     # energy against carbon, as a Matplotlib figure
+tree.export("renovations.csv")  # also .xlsx and .json
 ```
 
 Supply an authored EPSM Building, weather, explicit assessment settings and executable Data
@@ -72,15 +87,20 @@ expanded. Incomplete energy/carbon objectives are retained but excluded from sel
 ## Designs and local execution
 
 ```python
-from epsm_workflows import Parameter, latin_hypercube, parametric_cases, prepare, run_local
+from epsm_workflows import Parameter, Plan, latin_hypercube, parametric_cases, prepare
 
 samples = latin_hypercube([Parameter("window_fraction", .15, .35)], 20, seed=42)
 cases = parametric_cases(building, samples, apply_parameters,
                          engine="epsm_rc", weather=weather, assessment=assessment,
                          simulation_options={"settings": rc_settings})
 prepare("outputs/study", cases, environment={"revision": "your-reviewed-revision"})
-run_local("outputs/study", workers=2)
+plan = Plan("outputs/study")
+plan.check()          # verifies the prepared cases and files
+plan.run(workers=2)
 ```
+
+`Plan` calls the functions `validate_plan`, `run_local`, `status`, `read_results`,
+`cancel` and `resume`, which stay available and take the directory.
 
 `apply_parameters(copy, parameters)` is a caller-supplied physical transformation.
 Use `grid` for finite combinations and `sensitivity_design`/`analyse_sensitivity` for

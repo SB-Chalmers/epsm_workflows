@@ -5,7 +5,8 @@ from importlib.resources import files
 from pathlib import Path
 
 import pytest
-from epsm import Building, Weather
+from epsm import Building
+from epsm_core import Weather
 from epsm_data.domain import BuildingElement as Role
 
 from epsm_workflows import WorkflowSpec

@@ -1,5 +1,22 @@
 # Unreleased
 
+The shared verbs are now methods on the objects you hold. `WorkflowSpec.check()` says
+whether a study is ready and what is missing, and `WorkflowSpec.run(directory)`
+prepares and runs it on this machine. Both return or print a suggested next step. The
+new `Plan(directory)` wraps a prepared directory: `check()`, `run()`, `status()`,
+`results()`, `attempts()`, `cancel()` and `resume()`. The functions `validate_plan`,
+`run_local`, `read_results` and the others stay and do the same work (#71).
+
+`RenovationTree` has the results methods shared by the EPSM packages: `table()` (the
+Pareto front), `to_dataframe()` (every evaluated state), `plot()` and
+`export("file.csv")`, also `.xlsx` and `.json`. The tables need pandas and the plot
+needs Matplotlib (#72).
+
+Workflows now imports `Weather`, `AssessmentSettings`, `EvaluationCache`,
+`evaluation_identity`, `preflight` and `validate_outputs` from the packages and
+modules that own them, because `epsm` keeps only its agreed names at the top level
+(#70, SB-Chalmers/epsm#146). No public Workflows name was renamed or removed.
+
 Synthetic and drawn subjects take an optional `model` (building type, construction
 year, heating system, optional renovation state and ventilation). `resolve_inputs()`
 then assembles them with epsm's `ubem_v1` record policy, so they prepare and run like

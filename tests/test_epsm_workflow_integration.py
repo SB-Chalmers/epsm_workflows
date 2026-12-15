@@ -91,7 +91,9 @@ def test_real_rc_and_automatic_lca_renovation_tree(tmp_path):
     pytest.importorskip("epsm_rc")
     from datetime import datetime, timedelta
 
-    from epsm import AssessmentSettings, EnvironmentalFactor, Weather
+    from epsm_core import Weather
+    from epsm_data import EnvironmentalFactor
+    from epsm_lca import AssessmentSettings
     from epsm_core import DeliverySpec, HeatingDeliverySpec
     from epsm_rc import RCSettings
 
