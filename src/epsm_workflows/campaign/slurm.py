@@ -2,7 +2,6 @@
 """Slurm array submission with live array-size, quota and file-count gates."""
 from __future__ import annotations
 
-import json
 import os
 import re
 import shutil
@@ -12,7 +11,7 @@ from pathlib import Path
 
 import duckdb
 
-from ..records import atomic_json, exclusive_lock
+from ..io import atomic_json, exclusive_lock, read_json
 from .store import plan_info, prepare_production_tasks, status
 
 STORAGE_ENTRY_LIMIT = 50000
@@ -113,7 +112,7 @@ def finished_task(root, task_id):
     receipt = Path(root) / "receipts" / f"{task_id}.json"
     if not receipt.exists():
         return False
-    data = json.loads(receipt.read_text())
+    data = read_json(receipt)
     return data["complete"] + data.get("excluded", 0) >= data["assigned"]
 
 
@@ -215,7 +214,7 @@ def submit(root, study, phase, energyplus, *, account, concurrency=None, python=
         if phase == "production":
             prepare_production_tasks(root, study, max_tasks=max_array_tasks())
         record_path = root / "submissions" / f"{phase}.json"
-        if record_path.exists() and job_active(json.loads(record_path.read_text()).get("job_id")):
+        if record_path.exists() and job_active(read_json(record_path).get("job_id")):
             raise ValueError(f"An active {phase} submission already exists")
         built = submission(root, study, phase, energyplus, account=account, concurrency=concurrency, python=python)
         if built is None:
@@ -234,7 +233,7 @@ def pause(root):
     held = []
     submissions = root / "submissions"
     for record in submissions.glob("*.json") if submissions.exists() else ():
-        job = json.loads(record.read_text()).get("job_id")
+        job = read_json(record).get("job_id")
         if job and job_active(job):
             subprocess.run(["scontrol", "hold", str(job)], check=False)
             held.append(job)
@@ -253,7 +252,7 @@ def resume(root):
     cancelled = []
     submissions = root / "submissions"
     for record in submissions.glob("*.json") if submissions.exists() else ():
-        job = json.loads(record.read_text()).get("job_id")
+        job = read_json(record).get("job_id")
         if job and job_active(job):
             subprocess.run(["scancel", str(job)], check=False)
             cancelled.append(job)

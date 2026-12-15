@@ -10,7 +10,8 @@ from importlib.metadata import PackageNotFoundError, version
 from importlib.resources import files
 from pathlib import Path
 
-from ..records import atomic_json, digest
+from ..io import atomic_json
+from ..records import digest
 from .geometry import load_footprints
 from .store import create_plan, validate_stock_sampling
 from .study import STOCK_BOUNDS, load_study

@@ -23,6 +23,10 @@ Vera: resuming and retrying, the ground models behind the results, and why resul
 from different settings, RC policies or plan formats are never merged. Its local
 example runs as a test (#94).
 
+File reading and writing has one home, `epsm_workflows.io`: JSON records, atomic
+record replacement and run locks. The modules that used to open files themselves now
+call it, and JSON files are always read and written as UTF-8 (#101).
+
 ## Renamed or removed
 
 The top level of `epsm_workflows` is now a short list: `WorkflowSpec`, `Plan`,
@@ -38,6 +42,7 @@ same; only the import line changes. There are no deprecated aliases (#79).
 | `epsm_workflows.RenovationNode` | `epsm_workflows.renovation.RenovationNode` |
 | `epsm_workflows.portfolio_cases`, `evaluate_portfolio`, `read_portfolio_results` | `epsm_workflows.portfolio.<name>` |
 | `WorkflowSpec.validate()` (#100) | `WorkflowSpec.check(cases=False)`; `check()` also expands and checks the cases |
+| `epsm_workflows.records.atomic_json`, `exclusive_lock`, `read_json` (#101) | `epsm_workflows.io.<name>`; `records` keeps `json_value`, `canonical` and `digest` |
 
 ## PyPI packaging
 

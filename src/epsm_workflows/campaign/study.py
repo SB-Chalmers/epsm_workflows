@@ -7,12 +7,12 @@ plan records its own digest. Paths are resolved against the study file.
 """
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from ..io import read_json
 from ..records import digest
 
 KINDS = ("stock_diversity", "weather_sweep", "before_after", "ventilation_sweep")
@@ -263,7 +263,7 @@ class StudySpec(_Definition):
 def load_study(path):
     """Read a study file and resolve its relative input paths against it."""
     path = Path(path).resolve()
-    data = json.loads(path.read_text())
+    data = read_json(path)
     base = path.parent
 
     def resolve(value):

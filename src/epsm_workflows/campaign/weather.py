@@ -10,7 +10,8 @@ from pathlib import Path
 
 from epsm_core.weather import climate_from_epw, validate_epw_calendar
 
-from ..records import atomic_json, digest
+from ..io import atomic_json
+from ..records import digest
 
 WEATHER_FIELDS = (
     "dry_bulb_c",

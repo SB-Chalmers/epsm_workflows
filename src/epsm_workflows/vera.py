@@ -18,7 +18,7 @@ from tempfile import TemporaryDirectory
 
 from ._events import event
 from ._inspection import inspection
-from .records import atomic_json, exclusive_lock, read_json
+from .io import atomic_json, exclusive_lock, read_json
 
 logger = logging.getLogger(__name__)
 

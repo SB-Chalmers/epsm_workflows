@@ -23,7 +23,8 @@ from pathlib import Path
 import duckdb
 import numpy as np
 
-from ..records import atomic_json, canonical, exclusive_lock
+from ..io import atomic_json, exclusive_lock, read_json
+from ..records import canonical
 from .store import (
     load_exclusions,
     open_shard,
@@ -148,7 +149,7 @@ def run_task(root, task_id, energyplus, *, timeout=1800, checkpoint_runs=8, chec
         raise ValueError("Slurm worker requires node-local TMPDIR")
     info = plan_info(root)
     campaign_id = info["campaign_id"]
-    catalog = json.loads((root / "weather.json").read_text())
+    catalog = read_json(root / "weather.json")
     use_rc = rc_available() if rc is None else rc
     stop = False
 
@@ -277,7 +278,7 @@ def run_task(root, task_id, energyplus, *, timeout=1800, checkpoint_runs=8, chec
             publish(drained=stop)
             shard.close()
             local_path.unlink(missing_ok=True)
-            return json.loads((root / "receipts" / f"{task_id}.json").read_text())
+            return read_json(root / "receipts" / f"{task_id}.json")
     finally:
         for sig, handler in previous.items():
             signal.signal(sig, handler)

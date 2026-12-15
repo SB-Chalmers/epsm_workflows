@@ -7,12 +7,13 @@ import json
 import sys
 from pathlib import Path
 
+from ..io import read_json
 from ..records import json_value
 from .study import StudySpec, load_study
 
 
 def _study(root):
-    return StudySpec.from_dict(json.loads((Path(root) / "study.json").read_text()))
+    return StudySpec.from_dict(read_json(Path(root) / "study.json"))
 
 
 def main(argv=None):
@@ -77,7 +78,7 @@ def main(argv=None):
 
         records = []
         for path in args.records:
-            data = json.loads(Path(path).read_text())
+            data = read_json(Path(path))
             records.extend(data if isinstance(data, list) else [data])
         result = freeze_footprints(records, args.output)
     elif args.command == "validate":

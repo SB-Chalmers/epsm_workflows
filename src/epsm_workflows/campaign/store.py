@@ -18,7 +18,8 @@ from pathlib import Path
 import duckdb
 import numpy as np
 
-from ..records import atomic_json, canonical, digest, json_value
+from ..io import atomic_json, read_json
+from ..records import canonical, digest, json_value
 from .weather import WEATHER_FIELDS, epw_rows, file_sha256
 
 EXCLUSIONS_FORMAT = "epsm-campaign-exclusions/1"
@@ -178,7 +179,7 @@ def create_plan(root, study, cases, catalog, manifest):
 
 
 def plan_info(root):
-    return json.loads((Path(root) / "plan.json").read_text())
+    return read_json(Path(root) / "plan.json")
 
 
 def validate_stock_sampling(root):
@@ -296,7 +297,7 @@ def load_exclusions(root):
     path = Path(root) / "exclusions.json"
     if not path.exists():
         return {}
-    data = json.loads(path.read_text())
+    data = read_json(path)
     if data.get("format") != EXCLUSIONS_FORMAT:
         raise ValueError(f"Expected {EXCLUSIONS_FORMAT} in {path}")
     return {int(item["ordinal"]): item for item in data["excluded"]}
@@ -378,7 +379,7 @@ def status(root):
         except duckdb.IOException:
             receipt = root / "receipts" / f"{path.stem}.json"
             if receipt.exists():
-                complete += json.loads(receipt.read_text())["complete"]
+                complete += read_json(receipt)["complete"]
     diagnostics = root / "diagnostics"
     excluded = len(load_exclusions(root))
     return {
