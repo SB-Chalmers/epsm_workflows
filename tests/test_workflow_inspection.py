@@ -42,8 +42,8 @@ def test_typed_study_inputs_outputs_and_distributions_have_safe_inspection(monke
     import subprocess
     from pathlib import Path
 
-    from epsm_workflows.workflow import OutputRequirement, ParameterSpec
     from epsm_workflows.distributions import categorical, normal
+    from epsm_workflows.workflow import OutputRequirement, ParameterSpec
 
     unusual = "\\\n'🪟" * 100
     parameter = ParameterSpec(
@@ -138,6 +138,7 @@ def test_renovation_tree_has_the_shared_results_shape(tmp_path):
     with pytest.raises(FileNotFoundError):
         tree.export(tmp_path / "missing" / "tree.csv")
 
+    pytest.importorskip("matplotlib")
     figure = tree.plot()
     assert figure.axes[0].get_xlabel().startswith("Delivered energy")
     with pytest.raises(ValueError, match="pareto"):
@@ -188,6 +189,9 @@ def test_plan_checks_runs_and_reads_a_prepared_directory(tmp_path, monkeypatch):
 
 
 def test_workflow_spec_check_reports_readiness_without_cases():
+    import pytest
+
+    pytest.importorskip("epsm")
     from epsm_workflows import WorkflowSpec
 
     spec = WorkflowSpec.template("lhs", samples=2)
