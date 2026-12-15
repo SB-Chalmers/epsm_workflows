@@ -1,5 +1,16 @@
 # Unreleased
 
+Inputs Core and smhi2epw now provide are usable in studies (#46): measured window
+polygons (`facade.measured_windows`), facade and wall offsets
+(`geometry.facade_offset_m`, `geometry.wall_offset_m`), conditioned attics
+(`geometry.roof` with `topology="conditioned_attic"`) and typical-year weather
+generated from measured years (weather request `kind: "tmy_generation"`, through
+`smhi2epw.compile_tmy`). The once-planned names `facade.actual_windows`,
+`facade.facade_offset`, `facade.wall_offset`, `geometry.heated_attic` and
+`weather.tmy_generation` are not aliases: `capabilities()` and `validate()` name the
+input to use instead. They need epsm_core 0.11 and smhi2epw 1.4; with older releases
+the reason says so. Drawn thermal zones stay planned (SB-Chalmers/epsm_core#131).
+
 Window U-value and WWR inputs now change the model (#66). On drawn and record
 buildings, per-facade WWR overrides from record assembly hid `facade.wwr`, and on
 every building with windows the window elements hid `facade.glazing`: the inputs
