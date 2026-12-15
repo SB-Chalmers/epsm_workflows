@@ -2,10 +2,28 @@
 
 ## Physical renovation trees
 
-`optimise_renovations` performs deterministic breadth-first search over finite,
-resolved catalogue choices. A bundle is one atomic edge. Descendants inherit the
-actual parent physical state. Set `max_bundle_size` to enumerate combinations, or
-pass `bundles=[(windows,), (windows, roof), (ftx,), (ftx, wall)]` explicitly.
+`optimise_renovations` performs deterministic breadth-first search over finite
+renovation choices. Each choice is one atomic edge, and descendants inherit the
+actual parent physical state. Workflows only explores: Data defines the measures,
+EPSM composes packages and Core applies them.
+
+```python
+from epsm import RenovationPackage
+
+walls = RenovationPackage("Walls", ["insulate_wall.stone_wool_200"])
+windows = RenovationPackage("Windows", ["replace_window.u_0_90"])
+tree = optimise_renovations(building, renovations, packages=[walls, windows],
+                            max_depth=2, weather=epw)
+```
+
+`renovations` is the `epsm_data.RenovationCatalogue`. Each package is applied with
+`RenovationPackage.apply`, so EPSM resolves candidates for the parent building, adds
+companions such as sealing, and records measures that do not fit in
+`node.not_applicable`. A package where nothing fits is a rejected transition. Pass
+`design_outdoor_temperature_c` for heat-pump measures. Without `packages`, every
+combination of standalone catalogue candidates up to `max_bundle_size` becomes a
+package. `bundles=[(measure,), ...]` still takes resolved measures and applies them
+with `Building.renovate`.
 
 The baseline consumes one unit of `budget`. Invalid bundles are recorded in
 `tree.rejected` without launching simulations. Valid physical states with failed or
