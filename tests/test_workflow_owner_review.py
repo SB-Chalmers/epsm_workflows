@@ -64,7 +64,7 @@ def test_unknown_condition_and_subject_selector_are_diagnostics():
         applies_when={"invented.parameter": 1},
         selector={"subjects": ["missing"]},
     )
-    report = spec.validate()
+    report = spec.check(cases=False)
     assert not report["ready"]
     assert {row["code"] for row in report["diagnostics"]} >= {
         "unknown_condition",
@@ -160,7 +160,7 @@ def test_condition_cycles_are_actionable_before_expansion():
         applies_when={"facade.default_wwr": 0.3},
     )
     assert any(
-        row["code"] == "cyclic_condition" for row in spec.validate()["diagnostics"]
+        row["code"] == "cyclic_condition" for row in spec.check(cases=False)["diagnostics"]
     )
 
 

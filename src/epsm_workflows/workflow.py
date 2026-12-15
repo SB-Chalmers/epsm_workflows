@@ -694,7 +694,7 @@ class WorkflowSpec:
             dict(zip((p.binding for p in parameters), row)) for row in zip(*columns)
         ]
 
-    def validate(self):
+    def _authoring_report(self):
         """Return authoring requirements without acquisition, engine runs or writes."""
         diagnostics = []
 
@@ -998,7 +998,7 @@ class WorkflowSpec:
         from .bindings import apply_bindings, canonical_binding, read_binding
 
         d = self._definition
-        report = self.validate()
+        report = self._authoring_report()
         if not report["ready"]:
             return [], report["diagnostics"]
         rows, diagnostics = [], []
@@ -1271,17 +1271,32 @@ class WorkflowSpec:
             "diagnostics": report["diagnostics"],
         }
 
-    def check(self):
+    def check(self, *, cases=True):
         """Say whether the study is ready to prepare and run, and what is missing.
+
+        Parameters
+        ----------
+        cases : bool, default True
+            Expand the cases and check each one. With ``cases=False`` only the
+            authoring requirements are checked, which needs no building model.
 
         Returns
         -------
         dict
             ``workflow_id``, ``ready``, ``case_count`` and ``diagnostics`` (one
             entry per problem, with ``code``, ``field`` and ``message``). The
-            same report as ``preview()`` without the expanded cases. No engine
-            runs and nothing is written.
+            same report as ``preview()`` without the expanded cases;
+            ``case_count`` is ``None`` with ``cases=False``. No engine runs and
+            nothing is written.
         """
+        if not cases:
+            report = self._authoring_report()
+            return {
+                "workflow_id": self.id,
+                "ready": report["ready"],
+                "case_count": None,
+                "diagnostics": report["diagnostics"],
+            }
         report = self.preview()
         return {
             name: report[name]
