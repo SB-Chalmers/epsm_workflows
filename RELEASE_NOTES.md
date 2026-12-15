@@ -17,6 +17,12 @@ Workflows now imports `Weather`, `AssessmentSettings`, `EvaluationCache`,
 modules that own them, because `epsm` keeps only its agreed names at the top level
 (#70, SB-Chalmers/epsm#146).
 
+[Package studies at scale](docs/package-studies-at-scale.md) is a researcher page for
+running buildings × packages × stages with `evaluate_portfolio` on one machine or on
+Vera: resuming and retrying, the ground models behind the results, and why results
+from different settings, RC policies or plan formats are never merged. Its local
+example runs as a test (#94).
+
 ## Renamed or removed
 
 The top level of `epsm_workflows` is now a short list: `WorkflowSpec`, `Plan`,

@@ -144,6 +144,8 @@ diagnostic beside it.
 for a few buildings on one machine. For a larger portfolio, Workflows splits the same
 call into one prepared case per building. The rows of one building never depend on
 another, so the joined result is the same `epsm.PortfolioResults`.
+[Package studies at scale](package-studies-at-scale.md) walks through it for
+researchers, with resuming, Vera, ground defaults and why results are not merged.
 
 ```python
 import epsm
