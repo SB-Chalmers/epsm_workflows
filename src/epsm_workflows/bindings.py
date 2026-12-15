@@ -172,6 +172,68 @@ def _facade_override_field(path):
     )
 
 
+_WINDOW_FIELDS = {
+    "u_value_w_m2k": "u_value",
+    "solar_heat_gain_coefficient": "shgc",
+    "visible_transmittance": "vt",
+}
+
+
+def _apply_facade_wide(facade_data, updates):
+    """Make building-wide facade values hold on every facade.
+
+    A whole value (``facade.default_wwr``, ``facade.glazing``) clears that field in
+    the per-facade overrides, so it is inherited everywhere. A leaf value
+    (``facade.glazing.u_value_w_m2k``) is also written into each override that sets
+    the field, keeping the override's other properties. Overrides left with no
+    value are dropped.
+    """
+    overrides = facade_data.get("overrides") or []
+    for field, tail, value in updates:
+        for override in overrides:
+            if override.get(field) is None:
+                continue
+            if tail:
+                _patch(override[field], tail, value)
+            else:
+                override[field] = None
+    facade_data["overrides"] = [
+        override
+        for override in overrides
+        if any(value is not None for key, value in override.items() if key not in {"facade_id", "storey"})
+    ]
+
+
+def _windows_with_glazing(elements, updates):
+    """Return elements with glazing bindings applied to the selected physical windows.
+
+    Core takes window performance from each window element's construction, not
+    from ``facade.glazing``. Building-wide updates apply first, then facade and
+    storey selections, so the more specific value wins.
+    """
+    from epsm_data import WindowElement
+
+    result = []
+    for element in elements:
+        construction = getattr(element, "construction", None)
+        if not isinstance(construction, WindowElement):
+            result.append(element)
+            continue
+        for _, facades, storeys, tail, value in sorted(updates, key=lambda item: item[0]):
+            if facades is not None and (
+                element.facade_id not in facades or (storeys is not None and element.storey not in storeys)
+            ):
+                continue
+            if tail:
+                changes = {_WINDOW_FIELDS[tail[0]]: value}
+            else:
+                glazing = value.model_dump() if hasattr(value, "model_dump") else dict(value)
+                changes = {_WINDOW_FIELDS[name]: glazing[name] for name in _WINDOW_FIELDS if name in glazing}
+            construction = construction.with_changes(**changes)
+        result.append(element.with_changes(construction=construction) if construction is not element.construction else element)
+    return result
+
+
 def _models():
     from epsm_core import (
         AirflowSpec,
@@ -438,6 +500,9 @@ def apply_bindings(building, values, *, selectors=None):
             "Conflicting whole-object and leaf bindings; apply fixed inputs before variations"
         )
     roots, geometry_dimensions, scalar = {}, {}, {}
+    # Building-wide facade values must also reach per-facade overrides, and glazing
+    # must reach the physical window elements, which Core reads in their place.
+    facade_wide, glazing_updates = [], []
     context_request = None
     insulation_request = None
     # Declarative dictionaries have no operation order. Apply selected catalogue
@@ -481,6 +546,11 @@ def apply_bindings(building, values, *, selectors=None):
             if candidate.facade is None or candidate.geometry is None:
                 raise ValueError(
                     "Facade selectors require supplied geometry and facade inputs"
+                )
+            if field == "glazing":
+                glazing_updates.append(
+                    (1, set(selection["facades"]), set(selection.get("storeys") or []) or None,
+                     path.split(".")[2:], value)
                 )
             catalog = {
                 facade.facade_id: facade for facade in candidate.geometry.facades()
@@ -539,6 +609,11 @@ def apply_bindings(building, values, *, selectors=None):
             candidate.assign_inputs(construction_set=construction_set_from_dict(value))
             continue
         root, *tail = path.split(".")
+        field = _facade_override_field(path)
+        if field is not None:
+            facade_wide.append((field, path.split(".")[2:], value))
+            if field == "glazing":
+                glazing_updates.append((0, None, None, path.split(".")[2:], value))
         if not tail:
             scalar[root] = value
             continue
@@ -593,6 +668,8 @@ def apply_bindings(building, values, *, selectors=None):
             if "footprint_area_m2" in geometry_dimensions else part.footprint,
         )
         roots["geometry"] = geometry.updated(parts=(newpart,)).model_dump(mode="json")
+    if facade_wide and "facade" in roots:
+        _apply_facade_wide(roots["facade"], facade_wide)
     for root in ("geometry", "facade", "context", "foundation", "ground_temperature"):
         if root in roots:
             setattr(candidate, root, roots[root])
@@ -611,6 +688,8 @@ def apply_bindings(building, values, *, selectors=None):
         candidate.assign_inputs(**assignments)
     for root, value in scalar.items():
         setattr(candidate, root, value)
+    if glazing_updates:
+        candidate.elements = _windows_with_glazing(candidate.elements, glazing_updates)
     if insulation_request is not None:
         target, selection = insulation_request
         options = {key: selection[key] for key in ("min_thickness_m", "max_thickness_m") if key in selection}
@@ -628,3 +707,50 @@ def apply_bindings(building, values, *, selectors=None):
         candidate.context = synthetic_context(candidate.geometry, **options,
             existing=candidate.context if retain else None)
     return candidate
+
+
+_FACADE_VALUES = ("wwr", "glazing", "layout", "reveal_depth_m", "overhang")
+
+
+def effective_physical_hash(building, weather):
+    """Hash the physical inputs a simulation actually uses, after overrides.
+
+    Parameters
+    ----------
+    building : epsm.Building or epsm_core.Building
+        Complete authoring model.
+    weather : epsm_core.Weather
+        Resolved weather; its file is identified by checksum and not read.
+
+    Returns
+    -------
+    str
+        SHA-256 hexadecimal digest of Core's physical input identity, with the
+        facade replaced by the value each facade and storey resolves to.
+
+    Notes
+    -----
+    Core's ``BuildingSpec.physical_hash`` includes facade defaults even where
+    per-facade overrides or window elements shadow them, so a change to a
+    shadowed default changes that hash but not the model. This hash does not.
+    """
+    import hashlib
+
+    spec = building.to_spec(weather)
+    data = spec.physical_dict()
+    facade = {
+        key: value
+        for key, value in data.pop("facade").items()
+        if key not in {"default_wwr", "overrides", *_FACADE_VALUES}
+    }
+    resolved = {}
+    for item in spec.geometry.facades():
+        for storey in item.storeys:
+            values = {}
+            for name in _FACADE_VALUES:
+                value = spec.facade.value_for(name, item.facade_id, storey)
+                values[name] = value.model_dump(mode="json") if hasattr(value, "model_dump") else value
+            resolved[f"{item.facade_id}/{storey}"] = values
+    data["facade"] = {**facade, "resolved": resolved}
+    text = json.dumps(data, sort_keys=True, separators=(",", ":"), default=str)
+    return hashlib.sha256(text.encode()).hexdigest()

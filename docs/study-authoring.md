@@ -23,6 +23,22 @@ for independent material-backed alternatives made by `Building.renovate`.
 Changing WWR or a thermal property is physical sensitivity authoring; it does not
 establish an installed renovation event or its embodied impact.
 
+A building-wide facade input holds on every facade. `facade.wwr` (or
+`facade.default_wwr`) and a whole `facade.glazing` clear the same field in the
+per-facade overrides, which record assembly writes for each orientation. A glazing
+leaf such as `facade.glazing.u_value_w_m2k` is written into those overrides too.
+Glazing also reaches each window element's construction, because Core takes window
+performance from the windows, not from `facade.glazing`. With `facades` (and
+`storeys`) selectors, only the selected windows change.
+
+`validate()` refuses a parameter that changes nothing (`ineffective_parameter`). It
+applies each parameter alone at its choices, or at its minimum and maximum, to every
+selected building with the fixed inputs, and compares
+`bindings.effective_physical_hash(building, weather)`. That hash is Core's physical
+input identity with the facade replaced by what each facade and storey resolves to,
+so a default that overrides shadow does not count as a change. `prepare()` refuses
+such a study too.
+
 `lhs` templates default to independent uniform marginals. Monte Carlo requires
 explicit distributions. Comparative templates enable a baseline and start with
 finite-grid choices; change `sampling.method` to `lhs` or `monte_carlo` when
