@@ -1,5 +1,10 @@
 # 0.7.0 (unreleased)
 
+One name per engine: write `"rc"` or `"energyplus"` in `WorkflowSpec.set("engines", ...)`
+and `engine_settings`. `"epsm_rc"` is the name study files store and still works. The
+undocumented short form `"eplus"` is removed with no alias; use `"energyplus"`. An unknown
+engine now gives one sentence naming the valid choices (#114).
+
 The shared verbs are now methods on the objects you hold. `WorkflowSpec.check()` says
 whether a study is ready and what is missing, and `WorkflowSpec.run(directory)`
 prepares and runs it on this machine. Both return or print a suggested next step. The

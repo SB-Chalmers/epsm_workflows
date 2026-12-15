@@ -560,9 +560,16 @@ class WorkflowSpec:
     def set(self, binding, value, *, selector=None):
         """Set workflow configuration or one registered physical input explicitly."""
         data = self.to_dict()
-        aliases = {"rc": "epsm_rc", "eplus": "energyplus"}
+        aliases = {"rc": "epsm_rc"}  # what researchers write; files store "epsm_rc"
         if binding == "engines":
-            return self._replace(engines=[aliases.get(x, x) for x in value])
+            engines = [aliases.get(x, x) for x in value]
+            unknown = [x for x in engines if x not in {"energyplus", "epsm_rc"}]
+            if unknown:
+                raise ValueError(
+                    f"Unknown engine {unknown[0]!r}; use 'rc' or 'energyplus' "
+                    "('epsm_rc' is the name study files store for 'rc')"
+                )
+            return self._replace(engines=engines)
         if binding == "engine_settings":
             if not isinstance(value, dict):
                 raise ValueError("engine_settings requires an engine-keyed mapping")
