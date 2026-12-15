@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "epsm_workflows"
 # Keep in step with src/epsm_workflows/_version.py (a unit test checks).
-version = "0.6.2"
+version = "0.7.0"
 description = "Reusable EPSM study designs, renovation search and prepared execution"
 readme = "README.md"
 license = "MIT"
