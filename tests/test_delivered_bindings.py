@@ -104,7 +104,7 @@ def test_a_study_names_the_replacement_for_a_once_planned_input(weather):
         "engines": ["energyplus"],
     }
     spec = WorkflowSpec.from_dict(document).set("facade.facade_offset", 0.3)
-    issues = spec.validate()["diagnostics"]
+    issues = spec.check(cases=False)["diagnostics"]
     assert any("Use geometry.facade_offset_m" in str(issue) for issue in issues)
 
 

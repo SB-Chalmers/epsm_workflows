@@ -75,7 +75,7 @@ def test_drawn_subject_becomes_a_complete_model(tmp_path):
     for section in ("construction_set", "facade", "hvac", "operation", "foundation"):
         assert building[section] is not None, section
     assert building["hvac"]["delivery"]["heating"]["carrier"] == "district_heat"
-    assert not [d for d in spec.validate()["diagnostics"] if d["code"] == "unresolved_subject"]
+    assert not [d for d in spec.check(cases=False)["diagnostics"] if d["code"] == "unresolved_subject"]
 
 
 def test_modelled_source_refuses_other_geometry(tmp_path):

@@ -95,7 +95,7 @@ def test_drawn_study_varies_u_value_and_wwr(drawn):
     study = WorkflowSpec.from_dict(spec.to_dict())
     study.vary("facade.glazing.u_value_w_m2k", min=0.8, max=2.0)
     study.vary("facade.wwr", min=0.15, max=0.45)
-    assert study.validate()["ready"], study.validate()["diagnostics"]
+    assert study.check(cases=False)["ready"], study.check(cases=False)["diagnostics"]
 
 
 def test_a_parameter_that_changes_nothing_is_reported_and_refused(weather, tmp_path):
@@ -104,7 +104,7 @@ def test_a_parameter_that_changes_nothing_is_reported_and_refused(weather, tmp_p
     study.add_subject(building, id="teaching")
     study.add_weather(weather, id="weather")
     study.vary("systems.ventilation.topology", choices=[building.hvac.airflow.topology])
-    report = study.validate()
+    report = study.check(cases=False)
     assert not report["ready"]
     assert [d["code"] for d in report["diagnostics"]] == ["ineffective_parameter"]
     assert report["diagnostics"][0]["field"] == "systems.ventilation.topology"

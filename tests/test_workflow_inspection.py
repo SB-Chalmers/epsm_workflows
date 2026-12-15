@@ -200,3 +200,14 @@ def test_workflow_spec_check_reports_readiness_without_cases():
     assert report["ready"] is False and report["diagnostics"]
     assert repr(spec).endswith("; try .check(), then .run(directory))")
     assert len(repr(spec)) <= 160
+
+
+def test_check_without_cases_is_the_authoring_report_and_validate_is_gone():
+    from epsm_workflows import WorkflowSpec
+
+    spec = WorkflowSpec.template("lhs", samples=2)
+    report = spec.check(cases=False)
+    assert set(report) == {"workflow_id", "ready", "case_count", "diagnostics"}
+    assert report["case_count"] is None
+    assert report["ready"] is False and report["diagnostics"]
+    assert not hasattr(spec, "validate")

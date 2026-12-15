@@ -37,6 +37,7 @@ same; only the import line changes. There are no deprecated aliases (#79).
 | `epsm_workflows.validate_plan`, `inspect_plan`, `run_local`, `read_results`, `read_attempts`, `cancel`, `resume` | `epsm_workflows.execution.<name>`, or the methods of `Plan` |
 | `epsm_workflows.RenovationNode` | `epsm_workflows.renovation.RenovationNode` |
 | `epsm_workflows.portfolio_cases`, `evaluate_portfolio`, `read_portfolio_results` | `epsm_workflows.portfolio.<name>` |
+| `WorkflowSpec.validate()` (#100) | `WorkflowSpec.check(cases=False)`; `check()` also expands and checks the cases |
 
 ## PyPI packaging
 

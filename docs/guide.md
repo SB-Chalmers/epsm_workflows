@@ -47,7 +47,7 @@ that names the release), `workflow-template-comparative.json`,
 documents `WorkflowSpec.template(method).to_dict()` returns), and
 `release-files.json` with each file's size and SHA-256. Clients such as EPSM
 Studio check drafts against the schema in the browser and build input pickers from
-`x-epsm-inputs`; `WorkflowSpec.validate()` still owns the checks a schema cannot
+`x-epsm-inputs`; `WorkflowSpec.check(cases=False)` still owns the checks a schema cannot
 express. Write the same files locally with
 `epsm-evaluations release-files --output <new folder>` (needs the `weather` extra).
 

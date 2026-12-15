@@ -29,7 +29,7 @@ def release_files(directory):
     ``WorkflowSpec.template(method).to_dict()`` returns for each template) and
     ``release-files.json`` listing each file's size and SHA-256. Browser clients
     such as EPSM Studio check documents against the schema and start drafts from
-    the templates without importing Python. ``WorkflowSpec.validate()`` still
+    the templates without importing Python. ``WorkflowSpec.check(cases=False)`` still
     owns the checks a schema cannot express.
 
     Parameters

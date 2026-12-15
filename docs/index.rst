@@ -9,7 +9,7 @@ Describing a study
 ------------------
 
 .. autoclass:: epsm_workflows.WorkflowSpec
-   :members: template, from_dict, to_dict, set, vary, add_subject, add_weather, add_scenario, samples, check, run, validate, resolve_inputs, preview, describe_design, prepare
+   :members: template, from_dict, to_dict, set, vary, add_subject, add_weather, add_scenario, samples, check, run, resolve_inputs, preview, describe_design, prepare
 
 .. autoclass:: epsm_workflows.workflow.ParameterSpec
    :members: summary

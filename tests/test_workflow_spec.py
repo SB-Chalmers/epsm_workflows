@@ -149,7 +149,7 @@ def test_fixed_study_inputs_apply_to_material_alternatives_too():
 
 
 def test_comparative_requires_a_declared_candidate_design():
-    report = WorkflowSpec.template("comparative").validate()
+    report = WorkflowSpec.template("comparative").check(cases=False)
     assert "missing_candidates" in {issue["code"] for issue in report["diagnostics"]}
 
 
@@ -185,7 +185,7 @@ def test_source_and_weather_request_schemas_roundtrip_and_reject_unknown_choices
 def test_correlated_request_is_represented_but_explicitly_unavailable():
     workflow = WorkflowSpec.template()
     workflow.set("sampling.correlation", {"method": "gaussian_copula"})
-    report = workflow.validate()
+    report = workflow.check(cases=False)
     assert "unsupported_correlation" in {
         issue["code"] for issue in report["diagnostics"]
     }

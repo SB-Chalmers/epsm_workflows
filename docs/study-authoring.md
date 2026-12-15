@@ -31,7 +31,7 @@ Glazing also reaches each window element's construction, because Core takes wind
 performance from the windows, not from `facade.glazing`. With `facades` (and
 `storeys`) selectors, only the selected windows change.
 
-`validate()` refuses a parameter that changes nothing (`ineffective_parameter`). It
+`check()` refuses a parameter that changes nothing (`ineffective_parameter`). It
 applies each parameter alone at its choices, or at its minimum and maximum, to every
 selected building with the fixed inputs, and compares
 `bindings.effective_physical_hash(building, weather)`. That hash is Core's physical
@@ -62,7 +62,7 @@ registered marginal, then applies that marginal's public quantile transform.
 The existing hash-derived scoped seed and exact row order are retained; the
 adapter does not implement another Cartesian-product or stratification method.
 
-`validate()` checks authoring requirements without I/O. `resolve_inputs()` is an
+`check(cases=False)` checks authoring requirements without I/O. `resolve_inputs()` is an
 explicit acquisition/assembly step for declared sources. It uses public EPSM,
 Core and weather-provider operations, never serialized credentials or callbacks.
 Weather batch/morphing requires the version and extras exposing those public
