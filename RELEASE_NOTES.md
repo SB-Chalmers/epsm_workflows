@@ -1,5 +1,10 @@
 # Unreleased
 
+`portfolio_cases`, `evaluate_portfolio` and `read_portfolio_results` run EPSM's
+`evaluate()` for buildings × renovation packages × stages as one prepared case per
+building, locally or on Vera, and join the rows into the same `epsm.PortfolioResults`
+that `Portfolio.evaluate` returns (#45). Needs epsm with `Portfolio` (SB-Chalmers/epsm#141).
+
 Synthetic and drawn subjects take an optional `model` (building type, construction
 year, heating system, optional renovation state and ventilation). `resolve_inputs()`
 then assembles them with epsm's `ubem_v1` record policy, so they prepare and run like
