@@ -1,4 +1,25 @@
-"""Reusable EPSM study designs, renovation search and prepared execution."""
+"""Reusable EPSM study designs, renovation search and prepared execution.
+
+First steps::
+
+    from epsm_workflows import WorkflowSpec
+
+    workflow = WorkflowSpec.template("monte_carlo", samples=20, seed=7)
+    workflow.vary("facade.wwr", min=0.1, max=0.4, baseline=0.2)
+    workflow.add_subject(building, id="house")      # an epsm.Building
+    workflow.add_weather(weather, id="goteborg")    # an epsm_core.Weather
+    workflow.check()                                # what is still missing?
+    plan = workflow.run("outputs/study")            # resumable; plan.results()
+
+``WorkflowSpec`` describes a study and saves as JSON. ``check`` reports what is
+missing before anything runs, ``preview`` lists the cases, ``prepare`` freezes them
+and ``run`` executes them into a folder that a later call continues.
+``optimise_renovations`` searches renovation packages, and ``VeraExecutor`` runs
+prepared cases on a cluster. Printing these objects names the next step.
+
+The study authoring guide is at
+https://github.com/SB-Chalmers/epsm_workflows/blob/main/docs/study-authoring.md.
+"""
 
 from ._version import __version__ as __version__
 from .renovation import RenovationTree, optimise_renovations
