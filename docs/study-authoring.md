@@ -76,6 +76,11 @@ Provider availability is explicit when optional weather dependencies are absent.
 Source calendar years remain distinct from future climate periods. An authored
 `sampling.correlation` request is retained and explicitly blocks preparation.
 
+Every supported input changes the model it is applied to, or Core refuses it. A few
+act only in a mode another input selects: wwr window-layout settings, overhang shape
+while the overhang depth is 0, and apartment-zoning settings. `capabilities()` marks
+them with a `condition` that says when they apply.
+
 A `tmy_generation` request compiles a typical year from measured EPWs with
 `smhi2epw.compile_tmy` (ISO 15927-4, at least `min_years` years, 10 by default) into
 the `resolve_inputs()` directory. The weather keeps the source years, the year chosen

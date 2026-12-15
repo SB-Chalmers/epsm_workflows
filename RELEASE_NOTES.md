@@ -1,5 +1,16 @@
 # Unreleased
 
+Every supported study input now changes the model it is applied to, or is refused
+(#76, #77, #78). On record-assembled buildings, building-wide `geometry.roof` inputs
+also reach each building part's own roof, and setting `operation.occupant_activity_w`
+or `operation.equipment_heat_fraction` for the whole building replaces the hourly
+programme that record assembly writes, unless the study sets that programme too.
+`effective_physical_hash` now hashes the windows and shading Core resolves, so layout
+settings the selected mode ignores no longer count as changes. Inputs that only act in
+another mode are listed in `bindings.CONDITIONAL_INPUTS`; `capabilities()` gives their
+`condition` and `input_condition(binding)` returns it. A test sweeps every supported
+input on a reference and a record-assembled building.
+
 Inputs Core and smhi2epw now provide are usable in studies (#46): measured window
 polygons (`facade.measured_windows`), facade and wall offsets
 (`geometry.facade_offset_m`, `geometry.wall_offset_m`), conditioned attics
