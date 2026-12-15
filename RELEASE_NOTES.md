@@ -1,5 +1,16 @@
 # Unreleased
 
+Inputs Core and smhi2epw now provide are usable in studies (#46): measured window
+polygons (`facade.measured_windows`), facade and wall offsets
+(`geometry.facade_offset_m`, `geometry.wall_offset_m`), conditioned attics
+(`geometry.roof` with `topology="conditioned_attic"`) and typical-year weather
+generated from measured years (weather request `kind: "tmy_generation"`, through
+`smhi2epw.compile_tmy`). The once-planned names `facade.actual_windows`,
+`facade.facade_offset`, `facade.wall_offset`, `geometry.heated_attic` and
+`weather.tmy_generation` are not aliases: `capabilities()` and `validate()` name the
+input to use instead. They need epsm_core 0.11 and smhi2epw 1.4; with older releases
+the reason says so. Drawn thermal zones stay planned (SB-Chalmers/epsm_core#131).
+
 `portfolio_cases`, `evaluate_portfolio` and `read_portfolio_results` run EPSM's
 `evaluate()` for buildings × renovation packages × stages as one prepared case per
 building, locally or on Vera, and join the rows into the same `epsm.PortfolioResults`

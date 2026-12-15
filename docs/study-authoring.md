@@ -67,14 +67,29 @@ explicit acquisition/assembly step for declared sources. It uses public EPSM,
 Core and weather-provider operations, never serialized credentials or callbacks.
 Weather batch/morphing requires the version and extras exposing those public
 methods; supplied EPWs remain usable independently. A hypothetical building can
-use real weather. TMY generation and behavioral window-opening remain separate
-unavailable methods, not substitutions for supplied EPW or scheduled airflow.
+use real weather. Behavioral window-opening remains a separate unavailable method,
+not a substitution for scheduled airflow.
 Source requests select `synthetic`, `drawn` or portable `record` assembly; weather
-requests select supplied `epw`/`tmy` or `amy_batch`. Generated schema composes
+requests select supplied `epw`/`tmy`, `amy_batch`, or `tmy_generation`. Generated schema composes
 Core footprint and installed weather-provider location/morphing definitions.
 Provider availability is explicit when optional weather dependencies are absent.
 Source calendar years remain distinct from future climate periods. An authored
 `sampling.correlation` request is retained and explicitly blocks preparation.
+
+A `tmy_generation` request compiles a typical year from measured EPWs with
+`smhi2epw.compile_tmy` (ISO 15927-4, at least `min_years` years, 10 by default) into
+the `resolve_inputs()` directory. The weather keeps the source years, the year chosen
+for each month and the checksum of every source file in its provenance:
+
+```json
+{"id": "gbg-tmy", "request": {"kind": "tmy_generation",
+ "epw_paths": ["amy/2014.epw", "amy/2015.epw", "...", "amy/2023.epw"]}}
+```
+
+Measured windows, offsets and conditioned attics are Core inputs like any other:
+`facade.measured_windows` (polygons in facade coordinates), `geometry.facade_offset_m`,
+`geometry.wall_offset_m`, and `geometry.roof` with `"topology": "conditioned_attic"`.
+They need epsm_core 0.11. Drawn thermal zones are not available yet.
 
 A `synthetic` or `drawn` source on its own gives geometry only, which `prepare()`
 refuses: it has no constructions, systems or operation. Add a `model` to get a

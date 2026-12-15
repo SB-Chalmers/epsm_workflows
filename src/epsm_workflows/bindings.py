@@ -39,14 +39,54 @@ ALIASES = {
 }
 
 PLANNED = {
-    "geometry.heated_attic": "Conditioned attic authoring requires a validated Core thermal topology.",
     "geometry.detailed_zoning": "Arbitrary drawn thermal-zone authoring is not available in the current public Core model.",
-    "facade.facade_offset": "Facade-offset semantics must be implemented and validated by Core.",
-    "facade.wall_offset": "Wall-offset semantics must be implemented and validated by Core.",
-    "facade.actual_windows": "Measured arbitrary opening polygons need a public Core authoring operation.",
     "operation.window_opening.behavior": "Behavioral opening is a separate method; scheduled natural exchange remains available.",
-    "weather.tmy_generation": "Supply a documented TMY EPW; TMY generation is a separate weather method.",
 }
+
+#: Inputs once planned here that the owning package now provides under its own name:
+#: (the binding or weather request to use, and the release that adds it).
+REPLACED = {
+    "facade.actual_windows": ("facade.measured_windows", "epsm_core 0.11"),
+    "facade.facade_offset": ("geometry.facade_offset_m", "epsm_core 0.11"),
+    "facade.wall_offset": ("geometry.wall_offset_m", "epsm_core 0.11"),
+    "geometry.heated_attic": ("geometry.roof.topology", "epsm_core 0.11"),
+    "weather.tmy_generation": ("tmy_generation", "smhi2epw 1.4"),
+}
+
+
+def _conditioned_attic_available():
+    from epsm_core import RoofSpec
+
+    return "conditioned_attic" in json.dumps(RoofSpec.model_json_schema())
+
+
+def _tmy_generation_available():
+    try:
+        from smhi2epw import compile_tmy  # noqa: F401
+    except ImportError:
+        return False
+    return True
+
+
+def _replacement(name, result):
+    """Say what to use instead of a once-planned input, or what it needs."""
+    target, release = REPLACED[name]
+    if name == "weather.tmy_generation":
+        available = _tmy_generation_available()
+        use = "a weather request of kind 'tmy_generation'"
+    elif name == "geometry.heated_attic":
+        available = target in result and _conditioned_attic_available()
+        use = f"{target} = 'conditioned_attic'"
+    else:
+        available = target in result
+        use = target
+    entry = {
+        "status": "unsupported",
+        "owner": "smhi2epw" if name.startswith("weather") else "epsm_core",
+    }
+    if available:
+        return {**entry, "replaced_by": target, "reason": f"Use {use}."}
+    return {**entry, "reason": f"Needs {release} or newer, which provides {use}."}
 
 
 def canonical_binding(binding):
@@ -337,6 +377,8 @@ def capabilities():
             "owner": "epsm_core" if not name.startswith("weather") else "smhi2epw",
             "reason": reason,
         }
+    for name in REPLACED:
+        result[name] = _replacement(name, result)
     result["envelope.archetype"] = {
         "status": "supported",
         "owner": "epsm",
