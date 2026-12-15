@@ -18,7 +18,31 @@ from ._inspection import inspection
 
 @dataclass(frozen=True)
 class Parameter:
-    """One independent uniform parameter with explicit finite bounds and unit."""
+    """One independent uniform parameter with explicit finite bounds and unit.
+
+    Parameters
+    ----------
+    name : str
+        Parameter name used as the key in each sample.
+    lower, upper : float
+        Finite bounds, with ``lower < upper``, in ``unit``.
+    unit : str, default "1"
+        Unit of the bounds and sampled values; ``"1"`` for dimensionless values.
+
+    Raises
+    ------
+    ValueError
+        If the name or unit is empty, or the bounds are not finite and ordered.
+
+    Examples
+    --------
+    Describe a wall U-value range and find its midpoint.
+
+    >>> from epsm_workflows import Parameter
+    >>> wall = Parameter("wall_u_w_m2k", 0.15, 0.35, unit="W/m2K")
+    >>> wall.scale(0.5)
+    0.25
+    """
 
     name: str
     lower: float
@@ -66,7 +90,34 @@ def _parameters(parameters):
 
 
 def grid(values):
-    """Return the Cartesian product of explicitly supplied parameter choices."""
+    """Return the Cartesian product of explicitly supplied parameter choices.
+
+    Parameters
+    ----------
+    values : mapping of str to sequence
+        Each parameter name with the values to combine.
+
+    Returns
+    -------
+    list of dict
+        One dictionary per combination, in the order of ``values``.
+
+    Raises
+    ------
+    ValueError
+        If there are no parameters or a parameter has no values.
+
+    Examples
+    --------
+    Combine two wall U-values with two window-to-wall ratios.
+
+    >>> from epsm_workflows import grid
+    >>> cases = grid({"wall_u_w_m2k": [0.2, 0.4], "wwr": [0.1, 0.3]})
+    >>> len(cases)
+    4
+    >>> cases[0]
+    {'wall_u_w_m2k': 0.2, 'wwr': 0.1}
+    """
     names = tuple(values)
     choices = [tuple(values[name]) for name in names]
     if not names or any(not choice for choice in choices):
@@ -75,7 +126,37 @@ def grid(values):
 
 
 def latin_hypercube(parameters, n, *, seed=0):
-    """Sample each equal-probability stratum once per independent parameter."""
+    """Sample each equal-probability stratum once per independent parameter.
+
+    Parameters
+    ----------
+    parameters : sequence of Parameter
+        Independent uniform parameters.
+    n : int
+        Number of samples; each parameter range is split into ``n`` strata.
+    seed : int, default 0
+        Seed for the reproducible random placement within strata.
+
+    Returns
+    -------
+    list of dict
+        ``n`` samples, each mapping parameter names to values.
+
+    Raises
+    ------
+    ValueError
+        If ``n`` is not a positive integer or a parameter is invalid.
+
+    Examples
+    --------
+    Four samples of one parameter fall in four different quarters of its range.
+
+    >>> from epsm_workflows import Parameter, latin_hypercube
+    >>> wall = Parameter("wall_u_w_m2k", 0.15, 0.35, unit="W/m2K")
+    >>> samples = latin_hypercube([wall], 4, seed=1)
+    >>> sorted(int((s["wall_u_w_m2k"] - 0.15) / 0.05) for s in samples)
+    [0, 1, 2, 3]
+    """
     parameters = _parameters(parameters)
     if isinstance(n, bool) or not isinstance(n, int) or n < 1:
         raise ValueError("n must be a positive integer")

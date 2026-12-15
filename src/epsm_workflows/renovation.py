@@ -286,7 +286,7 @@ def optimise_renovations(
     Parameters
     ----------
     building
-        EPSM Building exposing to_dict/from_dict and renovate(*measures).
+        EPSM Building exposing ``to_dict``, ``from_dict`` and ``renovate(*measures)``.
     catalogue
         ``epsm_data.RenovationCatalogue``. Without ``packages`` or ``bundles``, every
         combination of its standalone candidates up to ``max_bundle_size`` becomes an
