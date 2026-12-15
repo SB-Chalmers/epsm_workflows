@@ -99,8 +99,18 @@ class AMYBatchRequest(_Definition):
     options: dict = Field(default_factory=dict)
 
 
+class TMYGenerationRequest(_Definition):
+    """A typical year that smhi2epw compiles from measured years (ISO 15927-4)."""
+
+    kind: Literal["tmy_generation"]
+    epw_paths: list[str] = Field(min_length=1)
+    min_years: int = Field(10, ge=1)
+    location_tolerance_deg: float = Field(0.1, gt=0)
+
+
 WeatherRequest = Annotated[
-    SuppliedWeatherRequest | AMYBatchRequest, Field(discriminator="kind")
+    SuppliedWeatherRequest | AMYBatchRequest | TMYGenerationRequest,
+    Field(discriminator="kind"),
 ]
 
 
@@ -942,6 +952,16 @@ class WorkflowSpec:
                     request["path"], calendar_year=request.get("calendar_year")
                 ).to_dict()
                 expanded.append(row)
+            elif request.get("kind") == "tmy_generation":
+                if directory is None:
+                    raise ValueError(
+                        "Typical-year generation needs an explicit output directory"
+                    )
+                expanded.append(
+                    _resolve_typical_year(
+                        row, Path(directory) / ("weather-" + digest(row["id"])[:16])
+                    )
+                )
             elif request.get("kind") == "amy_batch":
                 if directory is None:
                     raise ValueError(
@@ -1498,6 +1518,48 @@ def _assemble_modelled_subject(row, footprint, weather):
         preflight=False,
     )
     return result.to_building().to_dict()
+
+
+def _resolve_typical_year(row, directory):
+    """Compile a typical year with smhi2epw and keep how each month was chosen."""
+    from epsm_core import Weather
+    from smhi2epw import compile_tmy
+    from smhi2epw.io import file_sha256
+
+    request = row["request"]
+    directory.mkdir(parents=True, exist_ok=True)
+    output = directory / "tmy.epw"
+    if output.exists():
+        raise FileExistsError(
+            f"{output} exists; resolve typical-year weather into a fresh directory"
+        )
+    result = compile_tmy(
+        request["epw_paths"],
+        output,
+        min_years=request.get("min_years", 10),
+        location_tolerance_deg=request.get("location_tolerance_deg", 0.1),
+    )
+    provenance = {
+        "method": result.method,
+        "epw_sha256": result.sha256,
+        "source_years": list(result.years),
+        "months": {str(item.month): item.year for item in result.selection},
+        "sources": [
+            {"path": str(Path(path).resolve()), "sha256": file_sha256(Path(path))}
+            for path in request["epw_paths"]
+        ],
+    }
+    weather = Weather.from_epw(result.output_path, provenance=provenance)
+    weather.validate()
+    return {
+        **row,
+        "weather": weather.to_dict(),
+        "metadata": {
+            **row.get("metadata", {}),
+            "classification": "tmy",
+            "source_years": list(result.years),
+        },
+    }
 
 
 def _resolve_weather_batch(row, directory, *, subject_ids):
