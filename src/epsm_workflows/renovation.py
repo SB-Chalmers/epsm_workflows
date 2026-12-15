@@ -216,7 +216,7 @@ def optimise_renovations(
     Parameters
     ----------
     building
-        EPSM Building exposing to_dict/from_dict and renovate(*measures).
+        EPSM Building exposing ``to_dict``, ``from_dict`` and ``renovate(*measures)``.
     catalogue
         RenovationCatalogue. Executable measures form finite combinations up to
         max_bundle_size; supply bundles to select explicit resolved alternatives.

@@ -1,5 +1,11 @@
 # Unreleased
 
+An API reference is built from the docstrings with Sphinx (`docs/conf.py`,
+`docs/index.rst`, the new `docs` extra). `Parameter`, `grid` and `latin_hypercube`
+have NumPy docstrings with checked examples. Release verification builds the reference
+with `-W`, runs those examples and the study-authoring notebook in a fresh kernel.
+`CONTRIBUTING.md` points to the shared handbook (#50).
+
 Synthetic and drawn subjects take an optional `model` (building type, construction
 year, heating system, optional renovation state and ventilation). `resolve_inputs()`
 then assembles them with epsm's `ubem_v1` record policy, so they prepare and run like
