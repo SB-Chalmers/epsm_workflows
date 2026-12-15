@@ -1,4 +1,4 @@
-# Unreleased
+# 0.7.0 (unreleased)
 
 The shared verbs are now methods on the objects you hold. `WorkflowSpec.check()` says
 whether a study is ready and what is missing, and `WorkflowSpec.run(directory)`
