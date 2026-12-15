@@ -803,7 +803,95 @@ class WorkflowSpec:
                     f"scenarios.{scenario.id}",
                     "Scenario identifies an unknown subject",
                 )
+        if not diagnostics:
+            for binding, message in self._ineffective_parameters():
+                issue("ineffective_parameter", binding, message)
         return {"ready": not diagnostics, "diagnostics": diagnostics}
+
+    def _ineffective_parameters(self):
+        """Find parameters that leave every selected building's model unchanged.
+
+        Each parameter is applied alone at its choices, or at its minimum and
+        maximum, to each selected resolved building with the study's fixed inputs
+        (generated context and U-value targets left out). When no probe changes the
+        effective physical hash (see ``bindings.effective_physical_hash``) of any
+        building, the input is shadowed by something else in the model and would
+        give identical results. Probes that the binding refuses are skipped, and
+        nothing is claimed unless every probe value applied somewhere; refusals are
+        reported when the design is expanded. Engines are not started.
+        """
+        try:
+            from epsm import Building
+        except ImportError:  # epsm is optional; Core restores the same snapshots
+            from epsm_core import Building
+        from epsm_core import Weather
+
+        from .bindings import apply_bindings, effective_physical_hash
+
+        d = self._definition
+        found = []
+        bases = {}
+        for p in d.parameters:
+            if p.choices is not None:
+                probes = list(p.choices)
+            elif p.min is not None and p.max is not None:
+                probes = [p.min, p.max]
+                if p.kind == "integer":
+                    probes = [int(value) for value in probes]
+            else:
+                continue
+            applied, changed = set(), False
+            for subject in d.subjects:
+                if subject.building is None or not _selected(p.selector, subject):
+                    continue
+                weather = next(
+                    (w.weather for w in d.weather
+                     if w.weather is not None and (w.subjects is None or subject.id in w.subjects)),
+                    None,
+                )
+                if weather is None:
+                    continue
+                try:
+                    if subject.id not in bases:
+                        fixed = {
+                            key: value["value"]
+                            for key, value in d.model_inputs.items()
+                            if _selected(value.get("selector", {}), subject)
+                            and key not in {"context.synthetic", "envelope.element_u_value"}
+                            and key != "context" and not key.startswith("context.")
+                        }
+                        building = apply_bindings(
+                            Building.from_dict(subject.building), fixed,
+                            selectors={key: value.get("selector", {}) for key, value in d.model_inputs.items()},
+                        )
+                        resolved = Weather.from_dict(weather)
+                        bases[subject.id] = (building, resolved, effective_physical_hash(building, resolved))
+                    building, resolved, reference = bases[subject.id]
+                except (ValueError, TypeError, KeyError):
+                    continue
+                for value in probes:
+                    try:
+                        candidate = apply_bindings(
+                            building, {p.binding: value}, selectors={p.binding: p.selector}
+                        )
+                        digest_value = effective_physical_hash(candidate, resolved)
+                    except (ValueError, TypeError, KeyError):
+                        continue
+                    applied.add(json.dumps(value, sort_keys=True, default=str))
+                    if digest_value != reference:
+                        changed = True
+                        break
+                if changed:
+                    break
+            # Claim nothing unless every probe value could be applied somewhere.
+            if len(applied) == len({json.dumps(v, sort_keys=True, default=str) for v in probes}) and not changed:
+                found.append((
+                    p.binding,
+                    f"{p.binding} changes nothing in the model of any selected building at "
+                    f"{', '.join(map(str, probes[:4]))}: another input shadows it, so every "
+                    "candidate would give the baseline result",
+                ))
+        return found
 
     def resolve_inputs(self, *, directory=None):
         """Resolve explicitly requested source/weather inputs through their owners.

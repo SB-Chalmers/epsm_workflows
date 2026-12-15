@@ -1,6 +1,8 @@
 """Bounded exploration of physical renovation trees with two explicit objectives.
 
-Every edge applies an action bundle to its parent's building. Intermediate
+Every edge applies an EPSM renovation package (or a resolved measure bundle) to
+its parent's building. Data defines the measures, EPSM composes packages and
+Core applies them; this module only chooses which paths to try. Intermediate
 states remain candidates; dominated prefixes are never pruned. Scientific
 energy and carbon calculations belong to the supplied EPSM evaluator.
 """
@@ -35,6 +37,7 @@ class RenovationNode:
     carbon_kgco2e: float | None
     feasible: bool
     reasons: tuple[str, ...] = ()
+    not_applicable: tuple[str, ...] = ()
 
     def __repr__(self):
         return inspection(
@@ -61,6 +64,7 @@ class RenovationNode:
             "carbon_kgco2e": self.carbon_kgco2e,
             "feasible": self.feasible,
             "reasons": self.reasons,
+            "not_applicable": self.not_applicable,
         }
 
     @property
@@ -78,8 +82,8 @@ class RenovationNode:
     @classmethod
     def from_dict(cls, value):
         data = dict(value)
-        for key in ("action_ids", "bundle", "reasons"):
-            data[key] = tuple(data[key])
+        for key in ("action_ids", "bundle", "reasons", "not_applicable"):
+            data[key] = tuple(data.get(key, ()))
         return cls(**data)
 
 
@@ -341,10 +345,75 @@ def _assessment(evaluation, constraints):
     return data, e, c, tuple(reasons)
 
 
+@dataclass(frozen=True)
+class _Edge:
+    """One atomic transition: its saved definition and how its owner applies it."""
+
+    definition: object
+    measure_ids: tuple[str, ...]
+    apply: object
+
+
+def _edges(catalogue, packages, bundles, max_bundle_size, design_outdoor_temperature_c=None):
+    """Turn packages, catalogue combinations or resolved bundles into edges.
+
+    Catalogue candidates are composed by EPSM (``RenovationPackage.apply``) and
+    applied by Core; resolved measures go straight to ``Building.renovate``.
+    """
+    if packages is not None and bundles is not None:
+        raise ValueError("Supply packages or bundles, not both")
+    if bundles is not None:
+        bundles = tuple(tuple(bundle) for bundle in bundles)
+        if any(not bundle for bundle in bundles):
+            raise ValueError("Renovation bundles cannot be empty")
+        edges = []
+        for bundle in bundles:
+            ids = tuple(m.measure_id for m in bundle)
+            if len(set(ids)) != len(ids):
+                raise ValueError("A bundle cannot contain the same measure twice")
+            edges.append(_Edge(
+                json_value(bundle), ids,
+                lambda building, bundle=bundle, ids=ids: (building.renovate(*bundle), ids, ()),
+            ))
+        return tuple(edges)
+    if catalogue is None:
+        raise ValueError("Supply a renovation catalogue with packages, or resolved measure bundles")
+    if packages is None:
+        from epsm import RenovationPackage
+
+        candidates = tuple(c.candidate_id for c in catalogue if c.kind.standalone)
+        packages = [
+            RenovationPackage(" + ".join(ids), ids)
+            for size in range(1, min(max_bundle_size, len(candidates)) + 1)
+            for ids in combinations(candidates, size)
+        ]
+    edges = []
+    for package in packages:
+        package.check(catalogue)
+
+        def apply(building, package=package):
+            result = package.apply(
+                building, renovations=catalogue,
+                design_outdoor_temperature_c=design_outdoor_temperature_c,
+            )
+            if result.building is None:
+                raise ValueError("; ".join(result.not_applicable) or f"{package.name}: nothing applies")
+            return result.building, result.applied, result.not_applicable
+
+        edges.append(_Edge(
+            {"package": package.name, "measures": list(package.measure_ids)},
+            tuple(package.measure_ids), apply,
+        ))
+    if not edges:
+        raise ValueError("Renovation search needs at least one package")
+    return tuple(edges)
+
+
 def optimise_renovations(
     building,
     catalogue=None,
     *,
+    packages=None,
     bundles=None,
     max_depth=1,
     budget=100,
@@ -360,6 +429,7 @@ def optimise_renovations(
     constraint_id=None,
     directory=None,
     evaluation_options=None,
+    design_outdoor_temperature_c=None,
 ):
     """Explore a renovation tree in deterministic breadth-first order.
 
@@ -368,10 +438,19 @@ def optimise_renovations(
     building
         EPSM Building exposing to_dict/from_dict and renovate(*measures).
     catalogue
-        RenovationCatalogue. Executable measures form finite combinations up to
-        max_bundle_size; supply bundles to select explicit resolved alternatives.
+        ``epsm_data.RenovationCatalogue``. Without ``packages`` or ``bundles``, every
+        combination of its standalone candidates up to ``max_bundle_size`` becomes an
+        ``epsm.RenovationPackage``.
+    packages
+        Iterable of ``epsm.RenovationPackage``. Each package is one atomic edge,
+        applied by EPSM with ``catalogue``: EPSM resolves the candidates for the
+        parent building, adds companion measures and skips what does not fit.
     bundles
-        Iterable of measure tuples. Each tuple is one atomic edge, not a stage slot.
+        Iterable of resolved measure tuples, each one edge applied with
+        ``Building.renovate``. Use packages for catalogue candidates.
+    design_outdoor_temperature_c : float, optional
+        Site design outdoor temperature (DVUT) in degrees Celsius, passed to
+        package application; heat-pump measures are not applicable without it.
     max_depth, budget : int
         Maximum successive bundles and total evaluated nodes, including baseline.
         Increasing either value resumes an existing directory without repeating
@@ -401,26 +480,10 @@ def optimise_renovations(
         raise ValueError("Persistent custom evaluators require evaluator_id")
     if directory is not None and constraints and not constraint_id:
         raise ValueError("Persistent constraints require constraint_id")
-    if bundles is None:
-        if catalogue is None:
-            raise ValueError("Supply a catalogue or resolved measure bundles")
-        measures = tuple(
-            m for m in catalogue.filter() if getattr(m, "is_executable", True)
-        )
-        bundles = [
-            bundle
-            for size in range(1, min(max_bundle_size, len(measures)) + 1)
-            for bundle in combinations(measures, size)
-        ]
-    bundles = tuple(tuple(bundle) for bundle in bundles)
-    if any(not bundle for bundle in bundles):
-        raise ValueError("Renovation bundles cannot be empty")
-    definitions = [json_value(bundle) for bundle in bundles]
-    if len({digest(bundle) for bundle in definitions}) != len(bundles):
+    edges = _edges(catalogue, packages, bundles, max_bundle_size, design_outdoor_temperature_c)
+    definitions = [edge.definition for edge in edges]
+    if len({digest(definition) for definition in definitions}) != len(edges):
         raise ValueError("Duplicate renovation bundle")
-    for bundle in bundles:
-        if len({m.measure_id for m in bundle}) != len(bundle):
-            raise ValueError("A bundle cannot contain the same measure twice")
     options = dict(evaluation_options or {})
     output_root = options.pop(
         "directory", Path(directory) / "artifacts" if directory else None
@@ -455,6 +518,8 @@ def optimise_renovations(
         "evaluation": evaluation_config,
         "constraint_id": constraint_id,
     }
+    if design_outdoor_temperature_c is not None:
+        config["design_outdoor_temperature_c"] = design_outdoor_temperature_c
     identity = digest(config)
     event(
         logger,
@@ -503,7 +568,7 @@ def optimise_renovations(
                 }
                 atomic_json(checkpoint, {**stored, "checksum": digest(stored)})
 
-        def evaluate(candidate, identifier, parent, bundle):
+        def evaluate(candidate, identifier, parent, definition, applied, skipped=()):
             failed = False
             try:
                 evaluation = evaluator(candidate)
@@ -532,15 +597,15 @@ def optimise_renovations(
                 identifier,
                 parent.id if parent else None,
                 parent.depth + 1 if parent else 0,
-                (parent.action_ids if parent else ())
-                + tuple(m.measure_id for m in bundle),
-                tuple(json_value(bundle)),
+                (parent.action_ids if parent else ()) + tuple(applied),
+                tuple(definition) if isinstance(definition, list) else (definition,),
                 json_value(candidate),
                 data,
                 energy,
                 carbon,
                 not reasons,
                 reasons,
+                tuple(skipped),
             )
             nodes.append(node)
             known[identifier] = node
@@ -562,7 +627,7 @@ def optimise_renovations(
 
         root_id = digest({"search": identity, "root": config["baseline"]})
         if not nodes:
-            evaluate(building, root_id, None, ())
+            evaluate(building, root_id, None, [], ())
         live[root_id] = building
         cursor = 0
         exhausted = False
@@ -573,9 +638,9 @@ def optimise_renovations(
                 continue
             if parent.id not in live:
                 live[parent.id] = type(building).from_dict(parent.building)
-            for bundle, definition in zip(bundles, definitions):
+            for edge, definition in zip(edges, definitions):
                 if not allow_repeated and any(
-                    m.measure_id in parent.action_ids for m in bundle
+                    measure_id in parent.action_ids for measure_id in edge.measure_ids
                 ):
                     continue
                 identifier = digest({"parent": parent.id, "bundle": definition})
@@ -585,7 +650,7 @@ def optimise_renovations(
                     exhausted = True
                     break
                 try:
-                    candidate = live[parent.id].renovate(*bundle)
+                    candidate, applied, skipped = edge.apply(live[parent.id])
                 except (ValueError, TypeError, KeyError) as error:
                     rejected.append(
                         {
@@ -598,7 +663,7 @@ def optimise_renovations(
                     rejected_ids.add(identifier)
                     save()
                     continue
-                evaluate(candidate, identifier, parent, bundle)
+                evaluate(candidate, identifier, parent, definition, applied, skipped)
             if exhausted:
                 break
         tree = RenovationTree(identity, tuple(nodes), tuple(rejected), exhausted)

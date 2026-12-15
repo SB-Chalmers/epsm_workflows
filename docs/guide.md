@@ -87,7 +87,8 @@ expanded. Incomplete energy/carbon objectives are retained but excluded from sel
 ## Designs and local execution
 
 ```python
-from epsm_workflows import Parameter, Plan, latin_hypercube, parametric_cases, prepare
+from epsm_workflows import Plan, prepare
+from epsm_workflows.design import Parameter, latin_hypercube, parametric_cases
 
 samples = latin_hypercube([Parameter("window_fraction", .15, .35)], 20, seed=42)
 cases = parametric_cases(building, samples, apply_parameters,

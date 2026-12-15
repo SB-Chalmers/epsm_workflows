@@ -42,7 +42,7 @@ def test_typed_study_inputs_outputs_and_distributions_have_safe_inspection(monke
     import subprocess
     from pathlib import Path
 
-    from epsm_workflows import OutputRequirement, ParameterSpec
+    from epsm_workflows.workflow import OutputRequirement, ParameterSpec
     from epsm_workflows.distributions import categorical, normal
 
     unusual = "\\\n'🪟" * 100

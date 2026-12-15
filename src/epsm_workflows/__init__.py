@@ -1,21 +1,29 @@
 """Reusable EPSM study designs, renovation search and prepared execution."""
 
 from ._version import __version__ as __version__
-from .design import Parameter, grid, latin_hypercube, sensitivity_design, analyse_sensitivity, parametric_cases
-from .renovation import RenovationNode, RenovationTree, optimise_renovations
+from .renovation import RenovationTree, optimise_renovations
 from .vera import VeraExecutor
-from .workflow import WorkflowSpec, ParameterSpec, OutputRequirement, template
+from .workflow import WorkflowSpec
 
-__all__ = ["Parameter", "grid", "latin_hypercube", "sensitivity_design", "analyse_sensitivity",
-           "WorkflowSpec", "ParameterSpec", "OutputRequirement", "template", "read_attempts", "validate_plan", "inspect_plan", "cancel", "resume",
-           "parametric_cases", "Plan", "PreparedEvaluation", "prepare", "run_local", "read_results", "RenovationNode",
-           "RenovationTree", "optimise_renovations", "VeraExecutor"]
+#: The short top level. Designs are in ``epsm_workflows.design``, study inputs and
+#: outputs in ``epsm_workflows.workflow`` and the directory functions in
+#: ``epsm_workflows.execution``.
+__all__ = [
+    "WorkflowSpec",
+    "Plan",
+    "PreparedEvaluation",
+    "prepare",
+    "optimise_renovations",
+    "RenovationTree",
+    "VeraExecutor",
+]
 
 
 def __getattr__(name):
     # Keep python -m epsm_workflows.execution free of duplicate module loading.
-    if name in {"Plan", "PreparedEvaluation", "prepare", "run_local", "read_results", "read_attempts", "validate_plan", "inspect_plan", "cancel", "resume"}:
+    if name in {"Plan", "PreparedEvaluation", "prepare"}:
         from . import execution
+
         value = getattr(execution, name)
         globals()[name] = value
         return value

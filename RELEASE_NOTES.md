@@ -15,7 +15,37 @@ needs Matplotlib (#72).
 Workflows now imports `Weather`, `AssessmentSettings`, `EvaluationCache`,
 `evaluation_identity`, `preflight` and `validate_outputs` from the packages and
 modules that own them, because `epsm` keeps only its agreed names at the top level
-(#70, SB-Chalmers/epsm#146). No public Workflows name was renamed or removed.
+(#70, SB-Chalmers/epsm#146).
+
+## Renamed or removed
+
+The top level of `epsm_workflows` is now a short list: `WorkflowSpec`, `Plan`,
+`PreparedEvaluation`, `prepare`, `optimise_renovations`, `RenovationTree` and
+`VeraExecutor`. The other names are imported from their modules. The objects are the
+same; only the import line changes. There are no deprecated aliases (#79).
+
+| Old name | Replacement |
+| --- | --- |
+| `epsm_workflows.Parameter`, `grid`, `latin_hypercube`, `sensitivity_design`, `analyse_sensitivity`, `parametric_cases` | `epsm_workflows.design.<name>` |
+| `epsm_workflows.ParameterSpec`, `OutputRequirement`, `template` | `epsm_workflows.workflow.<name>` |
+| `epsm_workflows.validate_plan`, `inspect_plan`, `run_local`, `read_results`, `read_attempts`, `cancel`, `resume` | `epsm_workflows.execution.<name>`, or the methods of `Plan` |
+| `epsm_workflows.RenovationNode` | `epsm_workflows.renovation.RenovationNode` |
+`optimise_renovations` explores EPSM renovation packages (#48). Pass
+`packages=[RenovationPackage(...)]` with the renovation catalogue: EPSM resolves and
+composes each package and Core applies it, so companions and measures that don't fit
+are handled the same way as in `Building.evaluate`. Skipped measures are kept on
+`RenovationNode.not_applicable`. Without packages, catalogue combinations become
+packages. Before, that path read a `measure_id` that catalogue candidates no longer have,
+and failed. `design_outdoor_temperature_c` reaches heat-pump sizing. Resolved
+`bundles` work as before, and existing checkpoints still resume.
+
+Window U-value and WWR inputs now change the model (#66). On drawn and record
+buildings, per-facade WWR overrides from record assembly hid `facade.wwr`, and on
+every building with windows the window elements hid `facade.glazing`: the inputs
+changed the document but EnergyPlus ran the same model. Building-wide facade inputs
+now apply to every facade override, glazing inputs reach the window elements, and
+`validate()` and `prepare()` refuse a parameter that changes no selected building
+(`ineffective_parameter`, compared with the new `bindings.effective_physical_hash`).
 
 Synthetic and drawn subjects take an optional `model` (building type, construction
 year, heating system, optional renovation state and ventilation). `resolve_inputs()`
