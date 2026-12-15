@@ -11,6 +11,15 @@ generated from measured years (weather request `kind: "tmy_generation"`, through
 input to use instead. They need epsm_core 0.11 and smhi2epw 1.4; with older releases
 the reason says so. Drawn thermal zones stay planned (SB-Chalmers/epsm_core#131).
 
+`optimise_renovations` explores EPSM renovation packages (#48). Pass
+`packages=[RenovationPackage(...)]` with the renovation catalogue: EPSM resolves and
+composes each package and Core applies it, so companions and measures that don't fit
+are handled the same way as in `Building.evaluate`. Skipped measures are kept on
+`RenovationNode.not_applicable`. Without packages, catalogue combinations become
+packages. Before, that path read a `measure_id` that catalogue candidates no longer have,
+and failed. `design_outdoor_temperature_c` reaches heat-pump sizing. Resolved
+`bundles` work as before, and existing checkpoints still resume.
+
 Window U-value and WWR inputs now change the model (#66). On drawn and record
 buildings, per-facade WWR overrides from record assembly hid `facade.wwr`, and on
 every building with windows the window elements hid `facade.glazing`: the inputs
