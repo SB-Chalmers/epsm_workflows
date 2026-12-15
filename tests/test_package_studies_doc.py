@@ -13,7 +13,7 @@ pytest.importorskip("epsm_rc")
 pytest.importorskip("epsm.portfolio")
 
 PAGE = Path(__file__).resolve().parents[1] / "docs" / "package-studies-at-scale.md"
-BLOCK = re.compile(r"(<!-- not run[^>]*-->\n)?```python\n(.*?)```", re.S)
+BLOCK = re.compile(r"(<!-- not run[^>]*-->\n)?```python\n(.*?)```", re.DOTALL)
 
 
 def test_page_runs_on_this_machine(tmp_path, monkeypatch):
@@ -24,7 +24,7 @@ def test_page_runs_on_this_machine(tmp_path, monkeypatch):
     assert len(code) == 4
     namespace = {"__name__": "page"}
     for block in code:
-        exec(compile(block, str(PAGE), "exec"), namespace)
+        exec(compile(block, str(PAGE), "exec"), namespace)  # noqa: S102 - the page is ours
     results = namespace["results"]
     assert {row["building"] for row in results.rows} == {"house", "block"}
     assert {row["year"] for row in results.rows
