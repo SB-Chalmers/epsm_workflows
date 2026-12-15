@@ -57,6 +57,15 @@ Running and reading results
 
 .. autofunction:: epsm_workflows.resume
 
+Buildings × packages × stages
+-----------------------------
+
+.. autofunction:: epsm_workflows.evaluate_portfolio
+
+.. autofunction:: epsm_workflows.portfolio_cases
+
+.. autofunction:: epsm_workflows.read_portfolio_results
+
 Campaigns on Vera
 -----------------
 

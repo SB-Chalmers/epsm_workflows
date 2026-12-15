@@ -117,6 +117,58 @@ reports `per_m2`: the same targets scored on kWh/m² ratios, over `per_m2_n` bui
 `area_ratio_median`. The annual score still decides the targets; the per-m² block is a
 diagnostic beside it.
 
+## Buildings × packages × stages
+
+`Portfolio.evaluate` in EPSM compares renovation packages, including staged ones,
+for a few buildings on one machine. For a larger portfolio, Workflows splits the same
+call into one prepared case per building. The rows of one building never depend on
+another, so the joined result is the same `epsm.PortfolioResults`.
+
+```python
+import epsm
+from epsm_workflows import evaluate_portfolio
+
+portfolio = epsm.Portfolio.from_archetypes(items, weather="goteborg.epw")
+envelope = epsm.RenovationPackage.standard("envelope")
+heat_pump = epsm.RenovationPackage.standard("heat_pump")
+staged = epsm.StagedPackage("Envelope, then heat pump",
+                            [(2027, envelope), (2035, heat_pump)])
+
+results = evaluate_portfolio("outputs/portfolio", portfolio, [envelope, staged],
+                             workers=4, period=(2027, 2076))
+results.table()
+```
+
+Keywords are those of `Portfolio.evaluate` (`engine`, `period`, `prices`, `factors`,
+`discount_rate`, `replacements`, `currency`, `design_outdoor_temperature_c`,
+`engine_options`, `assessment`) and must be JSON values; RC settings in
+`engine_options` are stored by their fields. Packages carry catalogue IDs only: an
+authored `RenovationMeasure` is refused until it is in a renovation catalogue. The
+weather file is copied into the plan and checked before every run, so a plan moved to
+Vera uses the same bytes. Each attempt saves its engine runs under the plan's
+`artifacts` folder. Calling `evaluate_portfolio` again with the same inputs resumes the
+plan; different inputs are refused.
+
+On Vera, prepare the plan locally and submit it like any other prepared plan; each
+array task runs one building:
+
+```python
+from epsm_workflows import VeraExecutor, portfolio_cases, prepare, read_portfolio_results
+from epsm_workflows.portfolio import PORTFOLIO_HANDLER
+
+prepare("outputs/portfolio", portfolio_cases(portfolio, [envelope, staged]),
+        handler=PORTFOLIO_HANDLER, environment={"revision": "your-reviewed-revision"})
+vera = VeraExecutor("vera1.c3se.chalmers.se", "/absolute/scratch/portfolio",
+                    python="/absolute/environment/bin/python")
+vera.stage("outputs/portfolio")
+vera.submit("outputs/portfolio", account="your-project", max_concurrent=20)
+# Later: vera.retrieve("outputs/portfolio")
+results = read_portfolio_results("outputs/portfolio")
+```
+
+`read_portfolio_results` refuses a plan with a building that has no successful result;
+the failed attempt keeps its traceback and `run_local(..., retry_failed=True)` retries it.
+
 ## Vera
 
 ```python

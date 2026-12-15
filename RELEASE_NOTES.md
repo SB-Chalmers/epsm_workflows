@@ -1,5 +1,10 @@
 # Unreleased
 
+`portfolio_cases`, `evaluate_portfolio` and `read_portfolio_results` run EPSM's
+`evaluate()` for buildings × renovation packages × stages as one prepared case per
+building, locally or on Vera, and join the rows into the same `epsm.PortfolioResults`
+that `Portfolio.evaluate` returns (#45). Needs epsm with `Portfolio` (SB-Chalmers/epsm#141).
+
 An API reference is built from the docstrings with Sphinx (`docs/conf.py`,
 `docs/index.rst`, the new `docs` extra). `Parameter`, `grid` and `latin_hypercube`
 have NumPy docstrings with checked examples. Release verification builds the reference
