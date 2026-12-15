@@ -9,7 +9,8 @@ from .workflow import WorkflowSpec, ParameterSpec, OutputRequirement, template
 __all__ = ["Parameter", "grid", "latin_hypercube", "sensitivity_design", "analyse_sensitivity",
            "WorkflowSpec", "ParameterSpec", "OutputRequirement", "template", "read_attempts", "validate_plan", "inspect_plan", "cancel", "resume",
            "parametric_cases", "PreparedEvaluation", "prepare", "run_local", "read_results", "RenovationNode",
-           "RenovationTree", "optimise_renovations", "VeraExecutor"]
+           "RenovationTree", "optimise_renovations", "VeraExecutor",
+           "portfolio_cases", "evaluate_portfolio", "read_portfolio_results"]
 
 
 def __getattr__(name):
@@ -17,6 +18,11 @@ def __getattr__(name):
     if name in {"PreparedEvaluation", "prepare", "run_local", "read_results", "read_attempts", "validate_plan", "inspect_plan", "cancel", "resume"}:
         from . import execution
         value = getattr(execution, name)
+        globals()[name] = value
+        return value
+    if name in {"portfolio_cases", "evaluate_portfolio", "read_portfolio_results"}:
+        from . import portfolio
+        value = getattr(portfolio, name)
         globals()[name] = value
         return value
     raise AttributeError(name)

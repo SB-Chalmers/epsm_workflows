@@ -11,6 +11,17 @@ generated from measured years (weather request `kind: "tmy_generation"`, through
 input to use instead. They need epsm_core 0.11 and smhi2epw 1.4; with older releases
 the reason says so. Drawn thermal zones stay planned (SB-Chalmers/epsm_core#131).
 
+`portfolio_cases`, `evaluate_portfolio` and `read_portfolio_results` run EPSM's
+`evaluate()` for buildings × renovation packages × stages as one prepared case per
+building, locally or on Vera, and join the rows into the same `epsm.PortfolioResults`
+that `Portfolio.evaluate` returns (#45). Needs epsm with `Portfolio` (SB-Chalmers/epsm#141).
+
+An API reference is built from the docstrings with Sphinx (`docs/conf.py`,
+`docs/index.rst`, the new `docs` extra). `Parameter`, `grid` and `latin_hypercube`
+have NumPy docstrings with checked examples. Release verification builds the reference
+with `-W`, runs those examples and the study-authoring notebook in a fresh kernel.
+`CONTRIBUTING.md` points to the shared handbook (#50).
+
 `optimise_renovations` explores EPSM renovation packages (#48). Pass
 `packages=[RenovationPackage(...)]` with the renovation catalogue: EPSM resolves and
 composes each package and Core applies it, so companions and measures that don't fit
