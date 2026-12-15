@@ -468,7 +468,12 @@ class WorkflowSpec:
         return cls(deepcopy(value))
 
     def to_dict(self):
-        return self._definition.model_dump(mode="json")
+        data = self._definition.model_dump(mode="json")
+        # Written only when set, so a study saved before the section existed keeps
+        # the same file and the same id.
+        if data.get("renovation") is None:
+            data.pop("renovation", None)
+        return data
 
     @staticmethod
     def schema():

@@ -279,3 +279,16 @@ def test_without_areas_the_per_area_diagnostic_is_empty():
     with pytest.raises(ValueError, match="positive"):
         score_cohorts([{"category": "office", "era": "SE.03", "ratios": states(1, 1, 1),
                         "model_area_m2": 0, "measured_area_m2": 10}])
+
+
+def test_a_study_saved_before_the_renovation_section_keeps_its_file_and_id():
+    import json
+    from pathlib import Path
+
+    from epsm_workflows import WorkflowSpec
+
+    saved = json.loads((Path(__file__).parent / "fixtures/existing-authoring-v1.json").read_text())
+    workflow = WorkflowSpec.from_dict(saved["definition"])
+    assert "renovation" not in workflow.to_dict()
+    assert workflow.to_dict() == saved["definition"]
+    assert workflow.id == saved["id"]
