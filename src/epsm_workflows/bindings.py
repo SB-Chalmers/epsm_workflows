@@ -89,6 +89,76 @@ def _replacement(name, result):
     return {**entry, "reason": f"Needs {release} or newer, which provides {use}."}
 
 
+#: Inputs that change the model only in a mode or state another input selects, with
+#: the reason. Checked in order; the first matching prefix applies. Every other
+#: supported scalar input must change the model it is applied to (#78).
+CONDITIONAL_INPUTS = (
+    (
+        ("facade.layout.low_threshold", "facade.layout.high_threshold"),
+        "Choose the window pattern from the WWR when facade.layout.pattern is 'auto' "
+        "in wwr layout mode; they change the model only when the WWR crosses them.",
+    ),
+    (
+        tuple(
+            f"facade.layout.{band}.{limit}"
+            for band in ("low", "mid", "high")
+            for limit in (
+                "min_width_m", "max_width_m", "min_height_m", "max_height_m",
+                "min_sill_m", "max_sill_m", "max_spacing_m", "gap_m", "head_m",
+            )
+        ),
+        "Limits on the solved window layout in wwr layout mode; they change the "
+        "model only when the layout reaches them.",
+    ),
+    (
+        ("facade.layout.",),
+        "Read only in wwr layout mode (facade.layout.mode = 'wwr'); the default "
+        "scaled mode ignores them.",
+    ),
+    (
+        ("facade.overhang.",),
+        "Shape an overhang; they change nothing while facade.overhang.depth_m is 0.",
+    ),
+    (
+        ("geometry.zoning.apartments.", "geometry.zoning.on_failure"),
+        "Read only in apartments zoning (geometry.zoning.mode = 'apartments').",
+    ),
+)
+
+_ACTIVE_INPUTS = {"facade.layout.mode", "facade.overhang.depth_m"}
+
+
+def input_condition(binding):
+    """Return why an input may leave the model unchanged, or None.
+
+    Parameters
+    ----------
+    binding : str
+        A supported binding or alias.
+
+    Returns
+    -------
+    str or None
+        The condition under which the input changes the model, for inputs that
+        another input switches on; None for inputs that always apply.
+    """
+    path = canonical_binding(binding)
+    if path in _ACTIVE_INPUTS:
+        return None
+    for prefixes, reason in CONDITIONAL_INPUTS:
+        if any(path == prefix or (prefix.endswith(".") and path.startswith(prefix)) for prefix in prefixes):
+            return reason
+    return None
+
+
+# A scalar that Core ignores while a more detailed input is set. Setting the scalar
+# for the whole building replaces the detailed input, unless the study sets both.
+SHADOWED_BY = {
+    "operation.occupant_activity_w": "operation.occupant_activity_schedule",
+    "operation.equipment_heat_fraction": "operation.equipment_heat_fraction_schedule",
+}
+
+
 def canonical_binding(binding):
     """Return one physical identity for a supported spelling or alias."""
     return ALIASES.get(binding, binding)
@@ -379,6 +449,10 @@ def capabilities():
         }
     for name in REPLACED:
         result[name] = _replacement(name, result)
+    for name, entry in result.items():
+        condition = input_condition(entry.get("binding", name))
+        if entry["status"] == "supported" and condition:
+            entry["condition"] = condition
     result["envelope.archetype"] = {
         "status": "supported",
         "owner": "epsm",
@@ -712,6 +786,22 @@ def apply_bindings(building, values, *, selectors=None):
         roots["geometry"] = geometry.updated(parts=(newpart,)).model_dump(mode="json")
     if facade_wide and "facade" in roots:
         _apply_facade_wide(roots["facade"], facade_wide)
+    roof_wide = [path.split(".")[2:] for path in paths if path == "geometry.roof" or path.startswith("geometry.roof.")]
+    if roof_wide and "geometry" in roots:
+        # Each building part may carry its own roof, which shadows geometry.roof.
+        values_by_path = {canonical_binding(key): value for key, value in values.items()}
+        for part in roots["geometry"].get("parts", []):
+            if part.get("roof") is None:
+                continue
+            for tail in roof_wide:
+                if tail:
+                    _patch(part["roof"], tail, values_by_path["geometry.roof." + ".".join(tail)])
+                else:
+                    part["roof"] = None
+    for scalar_path, detailed in SHADOWED_BY.items():
+        root, field = scalar_path.split(".", 1)
+        if scalar_path in paths and detailed not in paths and root in roots:
+            roots[root][detailed.split(".", 1)[1]] = None
     for root in ("geometry", "facade", "context", "foundation", "ground_temperature"):
         if root in roots:
             setattr(candidate, root, roots[root])
@@ -768,31 +858,40 @@ def effective_physical_hash(building, weather):
     -------
     str
         SHA-256 hexadecimal digest of Core's physical input identity, with the
-        facade replaced by the value each facade and storey resolves to.
+        facade replaced by what Core resolves from it: each window's polygon and
+        glazing, and each shading surface.
 
     Notes
     -----
     Core's ``BuildingSpec.physical_hash`` includes facade defaults even where
-    per-facade overrides or window elements shadow them, so a change to a
-    shadowed default changes that hash but not the model. This hash does not.
+    per-facade overrides or window elements shadow them, and layout controls that
+    the selected layout mode does not read. A change to those changes that hash
+    but not the model; it does not change this one. Geometry is resolved with
+    Core's public pipeline; no engine is started.
     """
     import hashlib
+
+    from epsm_core.pipeline import resolve_geometry
 
     spec = building.to_spec(weather)
     data = spec.physical_dict()
     facade = {
         key: value
         for key, value in data.pop("facade").items()
-        if key not in {"default_wwr", "overrides", *_FACADE_VALUES}
+        if key not in {"default_wwr", "overrides", "measured_windows", *_FACADE_VALUES}
     }
-    resolved = {}
-    for item in spec.geometry.facades():
-        for storey in item.storeys:
-            values = {}
-            for name in _FACADE_VALUES:
-                value = spec.facade.value_for(name, item.facade_id, storey)
-                values[name] = value.model_dump(mode="json") if hasattr(value, "model_dump") else value
-            resolved[f"{item.facade_id}/{storey}"] = values
-    data["facade"] = {**facade, "resolved": resolved}
+    resolved = resolve_geometry(spec)
+
+    def rounded(points):
+        return [[round(float(c), 6) for c in point] for point in points]
+
+    windows = []
+    for opening in resolved.openings:
+        meta = opening.metadata
+        glazing = spec.facade.value_for("glazing", meta.get("facade_id"), meta.get("storey"))
+        windows.append([meta.get("facade_id"), meta.get("storey"), rounded(opening.vertices),
+                        glazing.model_dump(mode="json")])
+    shading = [rounded(getattr(item, "vertices", ())) or repr(item) for item in resolved.shading or ()]
+    data["facade"] = {**facade, "windows": sorted(windows, key=json.dumps), "shading": sorted(shading, key=json.dumps)}
     text = json.dumps(data, sort_keys=True, separators=(",", ":"), default=str)
     return hashlib.sha256(text.encode()).hexdigest()
