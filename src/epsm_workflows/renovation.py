@@ -99,6 +99,7 @@ class RenovationTree:
     def __repr__(self):
         return inspection(
             type(self).__name__,
+            "try .table() or .plot()",
             id=self.id,
             nodes=len(self.nodes),
             rejected=len(self.rejected),
@@ -106,6 +107,155 @@ class RenovationTree:
         )
 
     __str__ = __repr__
+
+    def _rows(self):
+        best = {node.id for node in self.pareto}
+        return [
+            {
+                "node_id": node.id,
+                "parent_id": node.parent_id,
+                "depth": node.depth,
+                "actions": "; ".join(node.action_ids),
+                "energy_kwh": node.energy_kwh,
+                "carbon_kgco2e": node.carbon_kgco2e,
+                "feasible": node.feasible,
+                "pareto": node.id in best,
+                "reasons": "; ".join(node.reasons),
+                "provenance_id": node.evaluation_id,
+            }
+            for node in self.nodes
+        ]
+
+    def table(self):
+        """Return the feasible Pareto states as a short, rounded table.
+
+        Returns
+        -------
+        pandas.DataFrame
+            One row per state on the Pareto front, lowest energy first:
+            ``actions``, ``depth``, ``energy_kwh`` and ``carbon_kgco2e``.
+            ``to_dataframe()`` has every evaluated state. Needs pandas.
+        """
+        frame = self.to_dataframe()
+        frame = frame[frame["pareto"]].sort_values("energy_kwh")
+        frame = frame[["actions", "depth", "energy_kwh", "carbon_kgco2e"]]
+        return frame.round({"energy_kwh": 0, "carbon_kgco2e": 0}).reset_index(drop=True)
+
+    def to_dataframe(self):
+        """Return every evaluated state, unrounded, one row per state.
+
+        Returns
+        -------
+        pandas.DataFrame
+            ``node_id``, ``parent_id``, ``depth``, ``actions``, ``energy_kwh``
+            (delivered energy per year), ``carbon_kgco2e``, ``feasible``,
+            ``pareto``, ``reasons`` (why a state is not feasible) and
+            ``provenance_id`` (the evaluation behind the row). A missing
+            objective is empty, never zero. Needs pandas.
+        """
+        try:
+            import pandas
+        except ImportError as error:
+            raise ImportError("Tables need pandas: pip install pandas") from error
+        columns = [
+            "node_id",
+            "parent_id",
+            "depth",
+            "actions",
+            "energy_kwh",
+            "carbon_kgco2e",
+            "feasible",
+            "pareto",
+            "reasons",
+            "provenance_id",
+        ]
+        frame = pandas.DataFrame(self._rows(), columns=columns)
+        for name in ("energy_kwh", "carbon_kgco2e"):
+            frame[name] = frame[name].astype(float)
+        return frame
+
+    def plot(self, kind="pareto", *, ax=None):
+        """Draw energy against carbon for every feasible state.
+
+        Parameters
+        ----------
+        kind : {'pareto'}, optional
+            The only plot: feasible states as points, the Pareto front joined
+            by a line.
+        ax : matplotlib.axes.Axes, optional
+            Draw into this axis instead of a new figure.
+
+        Returns
+        -------
+        matplotlib.figure.Figure
+            The figure; nothing is shown or saved. States without both
+            objectives are left out. Needs Matplotlib.
+        """
+        if kind != "pareto":
+            raise ValueError(f"kind is 'pareto'; got {kind!r}")
+        try:
+            from matplotlib.figure import Figure
+        except ImportError as error:
+            raise ImportError("plot() needs Matplotlib: pip install matplotlib") from error
+        if ax is None:
+            figure = Figure(figsize=(5.0, 3.6))
+            ax = figure.subplots()
+        else:
+            figure = ax.figure
+        feasible = [node for node in self.nodes if node.feasible]
+        front = sorted(self.pareto, key=lambda node: node.energy_kwh)
+        ax.scatter(
+            [node.energy_kwh for node in feasible],
+            [node.carbon_kgco2e for node in feasible],
+            color="#9aa5b1",
+            label="Feasible states",
+        )
+        ax.plot(
+            [node.energy_kwh for node in front],
+            [node.carbon_kgco2e for node in front],
+            color="#4c78a8",
+            marker="o",
+            label="Pareto front",
+        )
+        ax.set_xlabel("Delivered energy, kWh per year")
+        ax.set_ylabel("Climate impact, kg CO2e")
+        ax.legend()
+        figure.tight_layout()
+        return figure
+
+    def export(self, path, *, overwrite=False):
+        """Write every evaluated state to a file; the extension chooses the format.
+
+        Parameters
+        ----------
+        path : str or pathlib.Path
+            ``.csv`` and ``.xlsx`` write the ``to_dataframe()`` table (Excel
+            needs openpyxl). ``.json`` writes ``to_dict()``. The folder must
+            exist.
+        overwrite : bool, optional
+            Replace an existing file. False by default: an existing file is
+            refused and left unchanged.
+
+        Returns
+        -------
+        pathlib.Path
+            The file written.
+        """
+        path = Path(path)
+        suffix = path.suffix.lower()
+        if not path.parent.is_dir():
+            raise FileNotFoundError(f"Folder does not exist: {path.parent}")
+        if suffix not in {".csv", ".xlsx", ".json"}:
+            raise ValueError(f"Cannot export to {path.suffix!r}; use .csv, .xlsx or .json")
+        if path.exists() and not overwrite:
+            raise FileExistsError(f"{path} exists; pass overwrite=True to replace it")
+        if suffix == ".json":
+            atomic_json(path, json_value(self.to_dict()))
+        elif suffix == ".csv":
+            self.to_dataframe().to_csv(path, index=False)
+        else:
+            self.to_dataframe().to_excel(path, index=False)
+        return path
 
     def summary(self):
         """Report loaded counts; Pareto calculation remains an explicit operation."""
@@ -339,7 +489,9 @@ def optimise_renovations(
         "directory", Path(directory) / "artifacts" if directory else None
     )
     if evaluator is None:
-        from epsm import EvaluationCache, Weather, evaluation_identity
+        from epsm.cache import EvaluationCache
+        from epsm.provenance import evaluation_identity
+        from epsm_core import Weather
 
         # Search owns an independent working baseline; caller edits and results
         # remain separate from branch execution.

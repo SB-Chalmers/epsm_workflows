@@ -8,7 +8,8 @@ from test_harmonised_workflows import Building, result
 def test_executor_events_keep_worker_context_and_report_failure_once(
     tmp_path, caplog, monkeypatch
 ):
-    from epsm_workflows import PreparedEvaluation, prepare, run_local
+    from epsm_workflows import PreparedEvaluation, prepare
+    from epsm_workflows.execution import run_local
 
     caplog.set_level(logging.INFO, logger="epsm_workflows")
 

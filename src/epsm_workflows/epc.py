@@ -12,13 +12,10 @@ from pyproj import CRS, Transformer
 from shapely import STRtree, from_wkb, from_wkt
 from shapely.ops import transform
 
-from epsm_core import (
-    BuildingBuilder,
-    BuildingPart,
-    Footprint,
-    GeometryPolicy,
-    prepare_geometry,
-)
+from epsm_core import Footprint
+from epsm_core.builder import BuildingBuilder
+from epsm_core.preparation import GeometryPolicy, prepare_geometry
+from epsm_core.specs import BuildingPart
 
 from .validation import reporting_regime as _reporting_regime
 

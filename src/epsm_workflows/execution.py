@@ -679,6 +679,112 @@ def run_local(directory, *, workers=1, retry_failed=False, indices=None):
     return outcome
 
 
+class Plan:
+    """A prepared directory of cases that can be checked, run and read.
+
+    Parameters
+    ----------
+    directory : str or pathlib.Path
+        Directory written by ``WorkflowSpec.prepare`` or ``prepare``. Creating
+        the object reads nothing.
+
+    Notes
+    -----
+    Each method calls the function of the same job in this module
+    (``validate_plan``, ``run_local``, ``status``, ``read_results``,
+    ``read_attempts``, ``cancel``, ``resume``) and remembers the last counts it
+    saw, so printing the plan never reads files.
+
+    Examples
+    --------
+    >>> plan = Plan("outputs/study")
+    >>> plan
+    Plan(directory='outputs/study', state='not_loaded'; try plan.check())
+    """
+
+    def __init__(self, directory):
+        self.directory = Path(directory)
+        self._counts = None
+
+    def __fspath__(self):
+        return str(self.directory)
+
+    def __repr__(self):
+        if self._counts is None:
+            fields, hint = {"state": "not_loaded"}, "try plan.check()"
+        else:
+            counts = self._counts
+            fields = {
+                name: counts[name]
+                for name in ("total", "succeeded", "failed", "unfinished")
+            }
+            if counts.get("cancel_requested"):
+                hint = "cancelled; plan.resume() allows more cases"
+            elif counts["unfinished"]:
+                hint = "try plan.run()"
+            elif counts["failed"]:
+                hint = "try plan.results(require_success=False)"
+            else:
+                hint = "try plan.results()"
+        return inspection(
+            type(self).__name__,
+            hint,
+            directory=self.directory.as_posix(),
+            **fields,
+        )
+
+    __str__ = __repr__
+
+    def check(self):
+        """Verify the prepared cases and files; return the counts by state.
+
+        Raises
+        ------
+        ValueError
+            The directory is not a complete, unchanged prepared plan.
+        """
+        validate_plan(self.directory)
+        return self.status()
+
+    def status(self):
+        """Count succeeded, failed and unfinished cases without running any."""
+        self._counts = status(self.directory)
+        return dict(self._counts)
+
+    def run(self, *, workers=1, retry_failed=False, indices=None):
+        """Run the unfinished cases on this machine; return the counts by state.
+
+        See ``run_local`` for the parameters. Finished cases are kept, so a
+        stopped run continues where it left off.
+        """
+        self._counts = run_local(
+            self.directory, workers=workers, retry_failed=retry_failed, indices=indices
+        )
+        return dict(self._counts)
+
+    def results(self, *, require_success=True):
+        """Read the verified result of every case, in prepared order.
+
+        See ``read_results``. With ``require_success=False`` a case without a
+        successful result gives its failure record, or None when it has not run.
+        """
+        return read_results(self.directory, require_success=require_success)
+
+    def attempts(self):
+        """Return every verified attempt, including interrupted ones."""
+        return read_attempts(self.directory)
+
+    def cancel(self):
+        """Ask running workers to stop after their current case."""
+        self._counts = cancel(self.directory)
+        return dict(self._counts)
+
+    def resume(self):
+        """Clear a cancellation so that ``run`` starts cases again."""
+        self._counts = resume(self.directory)
+        return dict(self._counts)
+
+
 def main(argv=None):
     import sys
     from .authoring_cli import COMMANDS

@@ -55,7 +55,7 @@ REPLACED = {
 
 
 def _conditioned_attic_available():
-    from epsm_core import RoofSpec
+    from epsm_core.specs import RoofSpec
 
     return "conditioned_attic" in json.dumps(RoofSpec.model_json_schema())
 
@@ -171,11 +171,11 @@ def serialize_binding(binding, value):
 
     if not isinstance(value, Mapping):
         if canonical_binding(binding) == "envelope.archetype":
-            from epsm_data import archetype_to_dict
+            from epsm_data.catalogue import archetype_to_dict
 
             return archetype_to_dict(value)
         if canonical_binding(binding) == "envelope.construction_set":
-            from epsm_data import construction_set_to_dict
+            from epsm_data.catalogue import construction_set_to_dict
 
             return construction_set_to_dict(value)
     return json_value(value)
@@ -321,7 +321,7 @@ def _windows_with_glazing(elements, updates):
     from ``facade.glazing``. Building-wide updates apply first, then facade and
     storey selections, so the more specific value wins.
     """
-    from epsm_data import WindowElement
+    from epsm_data.domain import WindowElement
 
     result = []
     for element in elements:
@@ -345,17 +345,8 @@ def _windows_with_glazing(elements, updates):
 
 
 def _models():
-    from epsm_core import (
-        AirflowSpec,
-        ContextSpec,
-        DeliverySpec,
-        FacadeSpec,
-        FoundationSpec,
-        GeometrySpec,
-        GroundTemperatureSpec,
-        OperationProfile,
-        RenewablesSpec,
-    )
+    from epsm_core.building import OperationProfile
+    from epsm_core.specs import AirflowSpec, ContextSpec, DeliverySpec, FacadeSpec, FoundationSpec, GeometrySpec, GroundTemperatureSpec, RenewablesSpec
 
     return {
         "geometry": GeometrySpec,
@@ -427,7 +418,7 @@ def capabilities():
         "load_reference_area_policy",
     ):
         result[name] = {"status": "supported", "owner": "epsm_core", "schema": {}}
-    from epsm_core import UnconditionedExchangeSpec, ZoneUseSpec
+    from epsm_core.specs import UnconditionedExchangeSpec, ZoneUseSpec
     from pydantic import TypeAdapter
 
     for name, model in (
@@ -554,7 +545,7 @@ def read_binding(building, binding):
                 return None
             value = value[field]
     if path in {"operation.heating_setpoint", "operation.cooling_setpoint"}:
-        from epsm_core import ScheduleSpec
+        from epsm_core.specs import ScheduleSpec
 
         schedule = ScheduleSpec.model_validate(value)
         if len(set(schedule.all_values)) == 1:
@@ -588,7 +579,8 @@ def apply_bindings(building, values, *, selectors=None):
         Per-binding facade/storey selectors. Other physical selectors are rejected
         until a corresponding public assignment operation exists.
     """
-    from epsm_core import FacadeOverride, HVACSystem, OperationProfile, ScheduleSpec
+    from epsm_core.building import HVACSystem, OperationProfile
+    from epsm_core.specs import FacadeOverride, ScheduleSpec
 
     registry = capabilities()
     candidate = type(building).from_dict(building.to_dict())
@@ -695,7 +687,7 @@ def apply_bindings(building, values, *, selectors=None):
                     tail = path.split(".")[2:]
                     if tail:
                         if found.get(field) is None:
-                            from epsm_core import FacadeSpec
+                            from epsm_core.specs import FacadeSpec
 
                             inherited = FacadeSpec.model_validate(
                                 facade_data
@@ -715,12 +707,12 @@ def apply_bindings(building, values, *, selectors=None):
             geometry_dimensions[path.split(".")[-1]] = value
             continue
         if path == "envelope.archetype":
-            from epsm_data import archetype_from_dict
+            from epsm_data.catalogue import archetype_from_dict
 
             candidate.apply_archetype(archetype_from_dict(value))
             continue
         if path == "envelope.construction_set":
-            from epsm_data import construction_set_from_dict
+            from epsm_data.catalogue import construction_set_from_dict
 
             candidate.assign_inputs(construction_set=construction_set_from_dict(value))
             continue
@@ -748,7 +740,7 @@ def apply_bindings(building, values, *, selectors=None):
             value = ScheduleSpec.constant(value).model_dump(mode="json")
         _patch(roots[root], tail, value)
     if geometry_dimensions:
-        from epsm_core import GeometrySpec
+        from epsm_core.specs import GeometrySpec
 
         geometry = (
             GeometrySpec.model_validate(roots["geometry"])
@@ -830,7 +822,7 @@ def apply_bindings(building, values, *, selectors=None):
             layer_index=selection["layer"], **options,
         )
     if context_request is not None:
-        from epsm_core import synthetic_context
+        from epsm_core.context import synthetic_context
 
         options = context_request.model_dump(exclude_none=True)
         retain = options.pop("retain_existing")

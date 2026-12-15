@@ -1,5 +1,39 @@
 # Unreleased
 
+The shared verbs are now methods on the objects you hold. `WorkflowSpec.check()` says
+whether a study is ready and what is missing, and `WorkflowSpec.run(directory)`
+prepares and runs it on this machine. Both return or print a suggested next step. The
+new `Plan(directory)` wraps a prepared directory: `check()`, `run()`, `status()`,
+`results()`, `attempts()`, `cancel()` and `resume()`. The functions `validate_plan`,
+`run_local`, `read_results` and the others stay and do the same work (#71).
+
+`RenovationTree` has the results methods shared by the EPSM packages: `table()` (the
+Pareto front), `to_dataframe()` (every evaluated state), `plot()` and
+`export("file.csv")`, also `.xlsx` and `.json`. The tables need pandas and the plot
+needs Matplotlib (#72).
+
+Workflows now imports `Weather`, `AssessmentSettings`, `EvaluationCache`,
+`evaluation_identity`, `preflight` and `validate_outputs` from the packages and
+modules that own them, because `epsm` keeps only its agreed names at the top level
+(#70, SB-Chalmers/epsm#146).
+
+## Renamed or removed
+
+The top level of `epsm_workflows` is now a short list: `WorkflowSpec`, `Plan`,
+`PreparedEvaluation`, `prepare`, `optimise_renovations`, `RenovationTree` and
+`VeraExecutor`. The other names are imported from their modules. The objects are the
+same; only the import line changes. There are no deprecated aliases (#79).
+
+| Old name | Replacement |
+| --- | --- |
+| `epsm_workflows.Parameter`, `grid`, `latin_hypercube`, `sensitivity_design`, `analyse_sensitivity`, `parametric_cases` | `epsm_workflows.design.<name>` |
+| `epsm_workflows.ParameterSpec`, `OutputRequirement`, `template` | `epsm_workflows.workflow.<name>` |
+| `epsm_workflows.validate_plan`, `inspect_plan`, `run_local`, `read_results`, `read_attempts`, `cancel`, `resume` | `epsm_workflows.execution.<name>`, or the methods of `Plan` |
+| `epsm_workflows.RenovationNode` | `epsm_workflows.renovation.RenovationNode` |
+| `epsm_workflows.portfolio_cases`, `evaluate_portfolio`, `read_portfolio_results` | `epsm_workflows.portfolio.<name>` |
+
+## Other changes
+
 Every supported study input now changes the model it is applied to, or is refused
 (#76, #77, #78). On record-assembled buildings, building-wide `geometry.roof` inputs
 also reach each building part's own roof, and setting `operation.occupant_activity_w`

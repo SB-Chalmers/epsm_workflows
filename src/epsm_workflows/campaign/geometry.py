@@ -7,7 +7,8 @@ import math
 from pathlib import Path
 
 import numpy as np
-from epsm_core import ContextSpec, Footprint
+from epsm_core import Footprint
+from epsm_core.specs import ContextSpec
 from shapely.affinity import affine_transform, translate
 from shapely.geometry import Polygon, mapping, shape
 
@@ -205,7 +206,7 @@ def freeze_footprints(records, destination, *, minimum_area_m2=250, maximum_aspe
     mapping with ``building_id``, GeoJSON ``geometry`` in metres and optional
     ``facts.storeys``. Rejected geometry is reported, not silently dropped.
     """
-    from epsm_core import prepare_geometry
+    from epsm_core.preparation import prepare_geometry
 
     accepted, rejected = [], []
     for record in records:

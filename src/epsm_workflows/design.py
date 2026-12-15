@@ -38,7 +38,7 @@ class Parameter:
     --------
     Describe a wall U-value range and find its midpoint.
 
-    >>> from epsm_workflows import Parameter
+    >>> from epsm_workflows.design import Parameter
     >>> wall = Parameter("wall_u_w_m2k", 0.15, 0.35, unit="W/m2K")
     >>> wall.scale(0.5)
     0.25
@@ -111,7 +111,7 @@ def grid(values):
     --------
     Combine two wall U-values with two window-to-wall ratios.
 
-    >>> from epsm_workflows import grid
+    >>> from epsm_workflows.design import grid
     >>> cases = grid({"wall_u_w_m2k": [0.2, 0.4], "wwr": [0.1, 0.3]})
     >>> len(cases)
     4
@@ -151,7 +151,7 @@ def latin_hypercube(parameters, n, *, seed=0):
     --------
     Four samples of one parameter fall in four different quarters of its range.
 
-    >>> from epsm_workflows import Parameter, latin_hypercube
+    >>> from epsm_workflows.design import Parameter, latin_hypercube
     >>> wall = Parameter("wall_u_w_m2k", 0.15, 0.35, unit="W/m2K")
     >>> samples = latin_hypercube([wall], 4, seed=1)
     >>> sorted(int((s["wall_u_w_m2k"] - 0.15) / 0.05) for s in samples)

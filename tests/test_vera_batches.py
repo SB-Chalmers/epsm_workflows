@@ -10,7 +10,8 @@ import sys
 
 import pytest
 
-from epsm_workflows import PreparedEvaluation, VeraExecutor, prepare, run_local
+from epsm_workflows import PreparedEvaluation, VeraExecutor, prepare
+from epsm_workflows.execution import run_local
 from epsm_workflows import execution
 
 

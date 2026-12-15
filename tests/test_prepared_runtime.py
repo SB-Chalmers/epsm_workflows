@@ -298,7 +298,7 @@ def test_local_batch_rejects_inputs_changed_after_preflight(
 
 
 def test_failed_jansen_row_stays_ordered_and_explicit_retry_completes_design(tmp_path):
-    from epsm_workflows import Parameter, analyse_sensitivity, sensitivity_design
+    from epsm_workflows.design import Parameter, analyse_sensitivity, sensitivity_design
 
     design = sensitivity_design([Parameter("x", 0, 1)], 2, seed=42)
     cases = [

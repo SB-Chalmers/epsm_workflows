@@ -105,7 +105,9 @@ def _unchanged(building, weather):
 
 @pytest.fixture(scope="module")
 def weather():
-    return epsm.Weather.from_epw(files("epsm_rc") / "data/epw/goteborg.epw")
+    from epsm_core import Weather
+
+    return Weather.from_epw(files("epsm_rc") / "data/epw/goteborg.epw")
 
 
 @pytest.fixture(scope="module")

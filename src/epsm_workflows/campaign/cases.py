@@ -11,22 +11,10 @@ import math
 from dataclasses import dataclass, field
 
 import numpy as np
-from epsm_core import (
-    AirflowSpec,
-    Building,
-    FacadeOverride,
-    FacadeSpec,
-    FoundationSpec,
-    GlazingSpec,
-    GroundTemperatureSpec,
-    HVACSystem,
-    RoofSpec,
-    ScheduleSpec,
-    UseSpec,
-    WindowLayoutSpec,
-    ZoningSpec,
-    synthetic_context,
-)
+from epsm_core import Building
+from epsm_core.building import HVACSystem
+from epsm_core.context import synthetic_context
+from epsm_core.specs import AirflowSpec, FacadeOverride, FacadeSpec, FoundationSpec, GlazingSpec, GroundTemperatureSpec, RoofSpec, ScheduleSpec, UseSpec, WindowLayoutSpec, ZoningSpec
 
 from ..records import digest
 from .fabric import construction_set, solve_envelope

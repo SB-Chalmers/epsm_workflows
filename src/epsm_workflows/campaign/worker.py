@@ -49,7 +49,7 @@ RC_SETTINGS = {
 
 def runtime_identity(energyplus):
     """Versions and engine hashes recorded with every shard, without requiring equality."""
-    from epsm_core import EnergyPlusCompiler
+    from epsm_core.compiler import EnergyPlusCompiler
 
     compiler = EnergyPlusCompiler(energyplus)
     packages = {}
@@ -128,7 +128,8 @@ def pause_once(root, evidence):
 
 def run_task(root, task_id, energyplus, *, timeout=1800, checkpoint_runs=8, checkpoint_seconds=300, rc=None, rows=None):
     """Run a task locally and publish durable shard checkpoints to shared storage."""
-    from epsm_core import Building, Weather, run_building
+    from epsm_core import Building, Weather
+    from epsm_core.building_adapter import run_building
 
     root = Path(root).resolve()
     if os.environ.get("SLURM_JOB_ID") and not os.environ.get("TMPDIR"):

@@ -6,7 +6,7 @@ import pytest
 from epsm_data.domain import BuildingElement as Role
 
 epsm = pytest.importorskip("epsm")
-Building, Weather = epsm.Building, epsm.Weather
+Building, Weather = epsm.Building, pytest.importorskip("epsm_core").Weather
 
 from epsm_workflows import WorkflowSpec
 from epsm_workflows.bindings import apply_bindings, effective_physical_hash

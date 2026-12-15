@@ -61,7 +61,7 @@ distinct; the declared energy boundary must have complete coverage.
   Depth and budget may increase when resuming.
 - Built-in evaluation pins weather contents/calendar, EPSM implementation and
   dependency identities, assessment implementation, and EnergyPlus executable/schema
-  when selected. It uses the public `epsm.evaluation_identity` inspection. Changed
+  when selected. It uses the public `epsm.provenance.evaluation_identity` inspection. Changed
   inputs or runtime reject resume even when completed nodes would bypass simulation.
 - A node identity includes its parent and measure bundle. Equal final physical
   states reached through different interventions remain separate nodes.

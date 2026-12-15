@@ -5,7 +5,8 @@ from importlib.resources import files
 from pathlib import Path
 
 import pytest
-from epsm import Building, Weather
+from epsm import Building
+from epsm_core import Weather
 from epsm_data.domain import BuildingElement as Role
 
 from epsm_workflows import WorkflowSpec
@@ -59,7 +60,7 @@ def test_area_and_context_use_owner_operations_after_sampled_geometry():
     workflow.vary("geometry.storeys", choices=[2, 4], kind="integer")
     report = workflow.preview(check_ready=False)
     assert report["ready"], report["diagnostics"]
-    from epsm_core import synthetic_context
+    from epsm_core.context import synthetic_context
 
     for row in report["cases"]:
         candidate = Building.from_dict(row["building"])

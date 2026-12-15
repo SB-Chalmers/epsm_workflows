@@ -203,7 +203,7 @@ def comparison_terms(building_type, *, municipality_code=None, apply=()):
     ``apply`` names ``window_airing`` and ``hot_water_circulation``. Which terms suit
     which building type is the study's accepted result, so nothing applies by default.
     """
-    from epsm_data import select_epc_comparison_terms
+    from epsm_data.profiles import select_epc_comparison_terms
 
     keys = {
         "window_airing": "window_airing_kwh_m2_year",
