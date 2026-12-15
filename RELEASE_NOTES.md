@@ -30,6 +30,21 @@ same; only the import line changes. There are no deprecated aliases (#79).
 | `epsm_workflows.ParameterSpec`, `OutputRequirement`, `template` | `epsm_workflows.workflow.<name>` |
 | `epsm_workflows.validate_plan`, `inspect_plan`, `run_local`, `read_results`, `read_attempts`, `cancel`, `resume` | `epsm_workflows.execution.<name>`, or the methods of `Plan` |
 | `epsm_workflows.RenovationNode` | `epsm_workflows.renovation.RenovationNode` |
+| `epsm_workflows.portfolio_cases`, `evaluate_portfolio`, `read_portfolio_results` | `epsm_workflows.portfolio.<name>` |
+
+## Other changes
+
+`portfolio_cases`, `evaluate_portfolio` and `read_portfolio_results` run EPSM's
+`evaluate()` for buildings × renovation packages × stages as one prepared case per
+building, locally or on Vera, and join the rows into the same `epsm.PortfolioResults`
+that `Portfolio.evaluate` returns (#45). Needs epsm with `Portfolio` (SB-Chalmers/epsm#141).
+
+An API reference is built from the docstrings with Sphinx (`docs/conf.py`,
+`docs/index.rst`, the new `docs` extra). `Parameter`, `grid` and `latin_hypercube`
+have NumPy docstrings with checked examples. Release verification builds the reference
+with `-W`, runs those examples and the study-authoring notebook in a fresh kernel.
+`CONTRIBUTING.md` points to the shared handbook (#50).
+
 `optimise_renovations` explores EPSM renovation packages (#48). Pass
 `packages=[RenovationPackage(...)]` with the renovation catalogue: EPSM resolves and
 composes each package and Core applies it, so companions and measures that don't fit

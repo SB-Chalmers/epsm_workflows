@@ -6,8 +6,8 @@ from .vera import VeraExecutor
 from .workflow import WorkflowSpec
 
 #: The short top level. Designs are in ``epsm_workflows.design``, study inputs and
-#: outputs in ``epsm_workflows.workflow`` and the directory functions in
-#: ``epsm_workflows.execution``.
+#: outputs in ``epsm_workflows.workflow``, the directory functions in
+#: ``epsm_workflows.execution`` and portfolio campaigns in ``epsm_workflows.portfolio``.
 __all__ = [
     "WorkflowSpec",
     "Plan",
