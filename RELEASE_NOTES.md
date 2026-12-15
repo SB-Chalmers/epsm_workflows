@@ -68,6 +68,9 @@ or seasonal COP, with accounting terms scaled to the measured period, and
 `score_cohorts`, `summarise_cohorts`, `compare_cohorts` and `accepted_on_both` implement
 epsm_data's measured-data contract. Requires Data 0.8.0.
 
+A new `dev` extra installs everything the test suite uses, and `CONTRIBUTING.md` gives one
+command that installs the sibling packages from `dev` with it (#84).
+
 # Release 0.6.2 — operator case exclusions and registry footprints (13 November 2026)
 
 The campaign worker spells out the 5R1C choices of RC's former `epsm_rc_5r1c_v1`

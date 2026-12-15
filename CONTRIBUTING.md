@@ -17,7 +17,22 @@ EPSM Workflows follows the shared EPSM developer handbook. Read these before you
 
 1. Open an issue that describes the change.
 2. Start a `feature/<what-it-does>` branch from `dev`.
-3. Install with `python -m pip install -e ".[campaign]"` and `pytest`.
-4. Check your change with the offline tests listed in `.github/workflows/ci.yml`.
+3. Install for development. The EPSM sibling packages are not on PyPI
+   yet, so the command installs them from their `dev` branches. The `dev` extra adds
+   everything the tests use; `epsm_rc` compiles Rust kernels, so building it
+   needs a [Rust toolchain](https://rustup.rs).
+
+   ```sh
+   python -m pip install -e ".[dev]" \
+     "smhi2epw @ git+https://github.com/SB-Chalmers/smhi2epw.git@dev" \
+     "epsm_data @ git+https://github.com/SB-Chalmers/epsm_data.git@dev" \
+     "epsm_core @ git+https://github.com/SB-Chalmers/epsm_core.git@dev" \
+     "epsm_lca @ git+https://github.com/SB-Chalmers/epsm_lca.git@dev" \
+     "epsm_rc @ git+https://github.com/SB-Chalmers/epsm_rc.git@dev" \
+     "epsm @ git+https://github.com/SB-Chalmers/epsm.git@dev"
+   ```
+
+4. Check your change with `python -m pytest`. CI runs the offline subset listed
+   in `.github/workflows/ci.yml`.
 5. Add a user-facing entry to `RELEASE_NOTES.md`.
 6. Open a pull request into `dev`.
