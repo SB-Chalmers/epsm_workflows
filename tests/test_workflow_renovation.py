@@ -10,9 +10,8 @@ pytest.importorskip("epsm_rc")
 
 import epsm_core
 from epsm import Portfolio, RenovationPackage, StagedPackage
-from shapely.geometry import box
-
 from epsm_rc.engine import DEFAULT_SETTINGS
+from shapely.geometry import box
 
 from epsm_workflows import WorkflowSpec
 from epsm_workflows.execution import run_local
