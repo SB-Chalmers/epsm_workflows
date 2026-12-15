@@ -182,7 +182,8 @@ def test_batch_resolution_retains_owner_receipts_assignments_and_future_axes(
     from dataclasses import asdict
 
     import smhi2epw
-    from smhi2epw import BatchResult, MorphResult
+    from smhi2epw.batch import BatchResult
+    from smhi2epw.morphing import MorphResult
     from smhi2epw.compiler import CompileResult
     from smhi2epw.io import file_sha256
     from smhi2epw.processing import ProcessingReport
