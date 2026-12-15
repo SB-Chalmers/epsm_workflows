@@ -28,3 +28,14 @@ def test_package_help_names_things_that_exist():
         assert name in text and hasattr(epsm_workflows, name)
     for method in ("template", "vary", "add_subject", "add_weather", "check", "preview", "prepare", "run"):
         assert method in text and hasattr(epsm_workflows.WorkflowSpec, method)
+
+
+def test_engines_have_one_short_name_each_and_unknown_ones_are_named():
+    import pytest
+
+    workflow = epsm_workflows.WorkflowSpec.template("comparative")
+    workflow.set("engines", ["rc", "energyplus"])
+    assert workflow.to_dict()["engines"] == ["epsm_rc", "energyplus"]
+    for unknown in ("eplus", "foo"):
+        with pytest.raises(ValueError, match="use 'rc' or 'energyplus'"):
+            workflow.set("engines", [unknown])
