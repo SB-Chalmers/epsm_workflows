@@ -1,5 +1,5 @@
 """Engine-independent design/analysis example; no files or services required."""
-from epsm_workflows import Parameter, sensitivity_design, analyse_sensitivity
+from epsm_workflows.design import Parameter, sensitivity_design, analyse_sensitivity
 
 
 def main():

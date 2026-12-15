@@ -8,11 +8,12 @@ import pytest
 
 epsm = pytest.importorskip("epsm")
 pytest.importorskip("epsm_rc")
+import epsm_core
 pytest.importorskip("epsm.portfolio")
 from epsm import Portfolio, RenovationPackage, StagedPackage
 from shapely.geometry import box
 
-from epsm_workflows import evaluate_portfolio, portfolio_cases, read_portfolio_results
+from epsm_workflows.portfolio import evaluate_portfolio, portfolio_cases, read_portfolio_results
 from epsm_workflows.execution import prepare, run_case, status
 from epsm_workflows.portfolio import (
     PORTFOLIO_HANDLER,
@@ -40,7 +41,7 @@ NUMBERS = ("delivered_kwh", "carbon_total_kgco2e", "global_cost")
 
 @pytest.fixture(scope="module")
 def portfolio():
-    weather = epsm.Weather.from_epw(files("epsm_rc") / "data/epw/goteborg.epw")
+    weather = epsm_core.Weather.from_epw(files("epsm_rc") / "data/epw/goteborg.epw")
     items = [
         {
             "footprint": box(0, 0, 12, 9),

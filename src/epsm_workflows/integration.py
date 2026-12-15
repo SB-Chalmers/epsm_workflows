@@ -14,7 +14,7 @@ def _simulation_options(simulation):
         options.get("engine", "energyplus") == "energyplus"
         and options.get("settings") is not None
     ):
-        from epsm_core import CompilerSettings
+        from epsm_core.settings import CompilerSettings
 
         options["settings"] = CompilerSettings.model_validate(options["settings"])
     return options
@@ -22,7 +22,10 @@ def _simulation_options(simulation):
 
 def evaluate(payload):
     """Reconstruct frozen inputs and use the same Building.simulate API locally/remotely."""
-    from epsm import Building, Weather, AssessmentSettings, EvaluationCache
+    from epsm import Building
+    from epsm.cache import EvaluationCache
+    from epsm_core import Weather
+    from epsm_lca import AssessmentSettings
 
     building = Building.from_dict(payload["building"])
     options = _simulation_options(payload.get("simulation", {}))
@@ -47,7 +50,7 @@ def evaluate(payload):
         if root is None:
             raise ValueError("Bundle results require prepared execution context")
         from hashlib import sha256
-        from epsm import validate_outputs
+        from epsm.requirements import validate_outputs
 
         bundle = root / "artifacts" / execution["case_id"] / execution["attempt_id"] / "bundle"
         result.save_bundle(bundle)

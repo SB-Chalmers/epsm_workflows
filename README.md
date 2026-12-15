@@ -33,7 +33,7 @@ python -m pip install -e .
 ```
 
 ```python
-from epsm_workflows import Parameter, latin_hypercube
+from epsm_workflows.design import Parameter, latin_hypercube
 
 samples = latin_hypercube([Parameter("window_fraction", 0.15, 0.35)], 20, seed=42)
 print(samples[0])

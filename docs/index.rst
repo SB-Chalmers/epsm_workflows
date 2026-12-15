@@ -9,62 +9,65 @@ Describing a study
 ------------------
 
 .. autoclass:: epsm_workflows.WorkflowSpec
-   :members: template, from_dict, to_dict, set, vary, add_subject, add_weather, add_scenario, samples, validate, resolve_inputs, preview, describe_design, prepare
+   :members: template, from_dict, to_dict, set, vary, add_subject, add_weather, add_scenario, samples, check, run, validate, resolve_inputs, preview, describe_design, prepare
 
-.. autoclass:: epsm_workflows.ParameterSpec
+.. autoclass:: epsm_workflows.workflow.ParameterSpec
    :members: summary
 
-.. autoclass:: epsm_workflows.OutputRequirement
+.. autoclass:: epsm_workflows.workflow.OutputRequirement
    :members: summary
 
-.. autofunction:: epsm_workflows.template
+.. autofunction:: epsm_workflows.workflow.template
 
 Designs and sensitivity
 -----------------------
 
-.. autoclass:: epsm_workflows.Parameter
+.. autoclass:: epsm_workflows.design.Parameter
    :members: summary, scale
 
-.. autofunction:: epsm_workflows.grid
+.. autofunction:: epsm_workflows.design.grid
 
-.. autofunction:: epsm_workflows.latin_hypercube
+.. autofunction:: epsm_workflows.design.latin_hypercube
 
-.. autofunction:: epsm_workflows.parametric_cases
+.. autofunction:: epsm_workflows.design.parametric_cases
 
-.. autofunction:: epsm_workflows.sensitivity_design
+.. autofunction:: epsm_workflows.design.sensitivity_design
 
-.. autofunction:: epsm_workflows.analyse_sensitivity
+.. autofunction:: epsm_workflows.design.analyse_sensitivity
 
 Running and reading results
 ---------------------------
+
+.. autoclass:: epsm_workflows.Plan
+   :members: check, run, status, results, attempts, cancel, resume
 
 .. autofunction:: epsm_workflows.prepare
 
 .. autoclass:: epsm_workflows.PreparedEvaluation
    :members: summary, to_dict
 
-.. autofunction:: epsm_workflows.run_local
+.. autofunction:: epsm_workflows.execution.run_local
 
-.. autofunction:: epsm_workflows.read_results
+.. autofunction:: epsm_workflows.execution.read_results
 
-.. autofunction:: epsm_workflows.read_attempts
+.. autofunction:: epsm_workflows.execution.read_attempts
 
-.. autofunction:: epsm_workflows.validate_plan
+.. autofunction:: epsm_workflows.execution.validate_plan
 
-.. autofunction:: epsm_workflows.inspect_plan
+.. autofunction:: epsm_workflows.execution.inspect_plan
 
-.. autofunction:: epsm_workflows.cancel
+.. autofunction:: epsm_workflows.execution.cancel
 
-.. autofunction:: epsm_workflows.resume
+.. autofunction:: epsm_workflows.execution.resume
 
 Buildings × packages × stages
 -----------------------------
 
-.. autofunction:: epsm_workflows.evaluate_portfolio
+.. autofunction:: epsm_workflows.portfolio.evaluate_portfolio
 
-.. autofunction:: epsm_workflows.portfolio_cases
+.. autofunction:: epsm_workflows.portfolio.portfolio_cases
 
-.. autofunction:: epsm_workflows.read_portfolio_results
+.. autofunction:: epsm_workflows.portfolio.read_portfolio_results
 
 Campaigns on Vera
 -----------------
@@ -78,7 +81,7 @@ Renovation search
 .. autofunction:: epsm_workflows.optimise_renovations
 
 .. autoclass:: epsm_workflows.RenovationTree
-   :members: summary, pareto, children, to_dict
+   :members: summary, pareto, children, table, to_dataframe, plot, export, to_dict
 
-.. autoclass:: epsm_workflows.RenovationNode
+.. autoclass:: epsm_workflows.renovation.RenovationNode
    :members: summary, from_dict

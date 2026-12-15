@@ -441,7 +441,15 @@ class WorkflowSpec:
 
     def __repr__(self):
         d = self._definition
-        return f"WorkflowSpec(template={d.template!r}, subjects={len(d.subjects)}, parameters={len(d.parameters)})"
+        from ._inspection import inspection
+
+        return inspection(
+            type(self).__name__,
+            "try .check(), then .run(directory)",
+            template=d.template,
+            subjects=len(d.subjects),
+            parameters=len(d.parameters),
+        )
 
     def _replace(self, **changes):
         value = {**self.to_dict(), **changes}
@@ -1162,7 +1170,7 @@ class WorkflowSpec:
                             "state_id": building.snapshot().sha256,
                         }
                         if check_ready:
-                            from epsm import preflight
+                            from epsm.requirements import preflight
 
                             try:
                                 checked = preflight(
@@ -1261,6 +1269,55 @@ class WorkflowSpec:
             }, "state_id": row["state_id"]} for row in rows[:examples]],
             "diagnostics": report["diagnostics"],
         }
+
+    def check(self):
+        """Say whether the study is ready to prepare and run, and what is missing.
+
+        Returns
+        -------
+        dict
+            ``workflow_id``, ``ready``, ``case_count`` and ``diagnostics`` (one
+            entry per problem, with ``code``, ``field`` and ``message``). The
+            same report as ``preview()`` without the expanded cases. No engine
+            runs and nothing is written.
+        """
+        report = self.preview()
+        return {
+            name: report[name]
+            for name in ("workflow_id", "ready", "case_count", "diagnostics")
+        }
+
+    def run(self, directory, *, workers=1, retry_failed=False):
+        """Prepare the study in ``directory`` and run its cases on this machine.
+
+        Parameters
+        ----------
+        directory : str or pathlib.Path
+            Where the prepared cases and results are kept. A directory that
+            already holds this study continues where it stopped.
+        workers : int, optional
+            Cases run at the same time.
+        retry_failed : bool, optional
+            Run failed cases again.
+
+        Returns
+        -------
+        Plan
+            The prepared directory with its counts by state; read the results
+            with ``plan.results()``. For a cluster, call ``prepare(directory)``
+            and submit it with ``VeraExecutor``.
+
+        Raises
+        ------
+        ValueError
+            The study is not ready; ``check()`` lists what is missing.
+        """
+        from .execution import Plan
+
+        self.prepare(directory)
+        plan = Plan(directory)
+        plan.run(workers=workers, retry_failed=retry_failed)
+        return plan
 
     def prepare(self, directory):
         """Freeze resolved inputs through the existing schema-3 prepared executor."""

@@ -9,7 +9,7 @@ engine files fixed while any batch is running.
 The public executor accepts an optional selection of zero-based case indices:
 
 ```python
-from epsm_workflows import run_local
+from epsm_workflows.execution import run_local
 
 outcome = run_local("outputs/study", indices=range(0, 32))
 ```

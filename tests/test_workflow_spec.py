@@ -88,7 +88,8 @@ def test_preview_emits_bounded_lifecycle_event(caplog):
 def test_portfolio_expansion_baselines_and_engines_preserve_original():
     from importlib.resources import files
 
-    from epsm import Building, Weather
+    from epsm import Building
+    from epsm_core import Weather
 
     building = Building(preset="illustrative-reference")
     before = building.snapshot().sha256
@@ -127,7 +128,8 @@ def test_fixed_physical_binding_and_geometry_selector_are_validated():
 def test_fixed_study_inputs_apply_to_material_alternatives_too():
     from importlib.resources import files
 
-    from epsm import Building, Weather
+    from epsm import Building
+    from epsm_core import Weather
 
     building = Building(preset="illustrative-reference")
     original = building.to_dict()
@@ -223,7 +225,8 @@ def test_explicit_resolution_uses_public_geometry_and_supplied_weather(tmp_path)
 
 def test_owner_definitions_and_explicit_overrides_are_order_independent():
     from epsm import Building
-    from epsm_data import Archetype, OperatingProfile, archetype_to_dict
+    from epsm_data import Archetype, OperatingProfile
+    from epsm_data.catalogue import archetype_to_dict
 
     from epsm_workflows.bindings import apply_bindings
 

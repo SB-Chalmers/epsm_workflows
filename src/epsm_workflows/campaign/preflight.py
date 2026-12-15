@@ -35,7 +35,7 @@ def identity(root, energyplus):
 
 def _initialize(root, energyplus):
     global _COMPILER, _ROOT
-    from epsm_core import EnergyPlusCompiler
+    from epsm_core.compiler import EnergyPlusCompiler
 
     _ROOT = Path(root)
     _COMPILER = EnergyPlusCompiler(energyplus)
@@ -51,7 +51,8 @@ def _weather(weather_id):
 
 
 def _compile(row):
-    from epsm_core import Building, preflight_energyplus
+    from epsm_core import Building
+    from epsm_core.preflight import preflight_energyplus
 
     ordinal, case_id, sample_id, weather_id, building_json = row
     started = time.monotonic()

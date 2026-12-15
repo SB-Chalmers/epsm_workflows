@@ -30,7 +30,7 @@ needs_tmy = pytest.mark.skipif(
 @pytest.fixture(scope="module")
 def weather():
     pytest.importorskip("epsm_rc")
-    return epsm.Weather.from_epw(files("epsm_rc") / "data/epw/goteborg.epw")
+    return pytest.importorskip("epsm_core").Weather.from_epw(files("epsm_rc") / "data/epw/goteborg.epw")
 
 
 @pytest.fixture(scope="module")

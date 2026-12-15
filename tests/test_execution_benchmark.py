@@ -13,7 +13,8 @@ import time
 from pathlib import Path
 from unittest.mock import patch
 
-from epsm_workflows import PreparedEvaluation, prepare, read_results, run_local
+from epsm_workflows import PreparedEvaluation, prepare
+from epsm_workflows.execution import read_results, run_local
 from epsm_workflows import execution
 
 

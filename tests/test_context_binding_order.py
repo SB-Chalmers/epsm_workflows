@@ -5,8 +5,11 @@ from importlib.resources import files
 
 import pytest
 
-from epsm import Building, Weather
-from epsm_core import ContextBuilding, ContextSpec, Footprint, synthetic_context
+from epsm import Building
+from epsm_core import Weather
+from epsm_core import Footprint
+from epsm_core.context import synthetic_context
+from epsm_core.specs import ContextBuilding, ContextSpec
 from epsm_workflows import WorkflowSpec
 from epsm_workflows.bindings import apply_bindings
 

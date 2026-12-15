@@ -295,12 +295,8 @@ def test_prepared_assets_are_portable_and_checksum_verified(tmp_path):
 def test_resume_rejects_tampered_results_and_tree(tmp_path):
     import json
 
-    from epsm_workflows import (
-        PreparedEvaluation,
-        optimise_renovations,
-        prepare,
-        run_local,
-    )
+    from epsm_workflows import PreparedEvaluation, optimise_renovations, prepare
+    from epsm_workflows.execution import run_local
 
     prepared = tmp_path / "prepared"
     prepare(
@@ -365,13 +361,8 @@ def _local_transport(args, **kwargs):
 def test_vera_retrieval_keeps_local_success_and_every_attempt(tmp_path, monkeypatch):
     import shutil
 
-    from epsm_workflows import (
-        PreparedEvaluation,
-        VeraExecutor,
-        prepare,
-        read_results,
-        run_local,
-    )
+    from epsm_workflows import PreparedEvaluation, VeraExecutor, prepare
+    from epsm_workflows.execution import read_results, run_local
 
     local, remote = tmp_path / "local", tmp_path / "remote"
     prepare(local, [PreparedEvaluation({"x": 2})], handler="builtins:dict")
@@ -404,13 +395,8 @@ def test_vera_retrieval_validates_before_changing_local_evidence(tmp_path, monke
     import json
     import shutil
 
-    from epsm_workflows import (
-        PreparedEvaluation,
-        VeraExecutor,
-        prepare,
-        read_results,
-        run_local,
-    )
+    from epsm_workflows import PreparedEvaluation, VeraExecutor, prepare
+    from epsm_workflows.execution import read_results, run_local
 
     local, remote = tmp_path / "local", tmp_path / "remote"
     prepare(local, [PreparedEvaluation({"x": 2})], handler="builtins:dict")
@@ -444,13 +430,8 @@ def test_vera_retrieval_accepts_remote_recovery_without_losing_failure(
 ):
     import shutil
 
-    from epsm_workflows import (
-        PreparedEvaluation,
-        VeraExecutor,
-        prepare,
-        read_results,
-        run_local,
-    )
+    from epsm_workflows import PreparedEvaluation, VeraExecutor, prepare
+    from epsm_workflows.execution import read_results, run_local
 
     local, remote = tmp_path / "local", tmp_path / "remote"
     prepare(local, [PreparedEvaluation({"x": 2})], handler="builtins:dict")

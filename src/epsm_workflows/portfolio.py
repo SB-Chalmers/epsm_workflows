@@ -7,7 +7,7 @@ one building never depend on another building, so Workflows splits a portfolio
 into one prepared case per building. The cases run with ``run_local`` or
 ``VeraExecutor`` like any other prepared plan: they resume, keep every attempt and
 are checked against the frozen inputs. ``read_portfolio_results`` joins the rows
-into the same ``epsm.PortfolioResults`` that ``Portfolio.evaluate`` returns.
+into the same ``epsm.portfolio_results.PortfolioResults`` that ``Portfolio.evaluate`` returns.
 """
 
 from __future__ import annotations
@@ -167,7 +167,7 @@ def portfolio_cases(buildings, packages, *, weather=None, **options):
         and the assumptions behind each building.
     packages : sequence of epsm.RenovationPackage or epsm.StagedPackage
         Packages compared for every building, as for ``Portfolio.evaluate``.
-    weather : epsm.Weather or path, optional
+    weather : epsm_core.Weather or path, optional
         Annual weather for every building. Required unless ``buildings`` is a
         portfolio. The file is copied into the plan and checked before each run.
     **options
@@ -197,7 +197,8 @@ def portfolio_cases(buildings, packages, *, weather=None, **options):
     The design outdoor temperature, when not given, comes from the weather file
     in every case, so it is the same for all buildings.
     """
-    from epsm import Portfolio, Weather
+    from epsm import Portfolio
+    from epsm_core import Weather
 
     unknown = sorted(set(options) - set(_OPTIONS))
     if unknown:
@@ -255,9 +256,10 @@ def evaluate_case(payload):
     Returns
     -------
     dict
-        ``{"rows": [...], "settings": {...}}`` of ``epsm.PortfolioResults``.
+        ``{"rows": [...], "settings": {...}}`` of ``epsm.portfolio_results.PortfolioResults``.
     """
-    from epsm import Building, Weather
+    from epsm import Building
+    from epsm_core import Weather
     from epsm.evaluate import evaluate
 
     building = Building.from_dict(payload["building"])
@@ -289,7 +291,7 @@ def evaluate_case(payload):
 
 
 def read_portfolio_results(directory):
-    """Join a finished portfolio plan into one ``epsm.PortfolioResults``.
+    """Join a finished portfolio plan into one ``epsm.portfolio_results.PortfolioResults``.
 
     Parameters
     ----------
@@ -298,7 +300,7 @@ def read_portfolio_results(directory):
 
     Returns
     -------
-    epsm.PortfolioResults
+    epsm.portfolio_results.PortfolioResults
         Rows in building order, then baseline, packages and stages, as from
         ``Portfolio.evaluate``.
 
@@ -355,7 +357,7 @@ def evaluate_portfolio(
 
     Returns
     -------
-    epsm.PortfolioResults
+    epsm.portfolio_results.PortfolioResults
         The same rows ``Portfolio.evaluate`` gives for these inputs.
 
     Raises
