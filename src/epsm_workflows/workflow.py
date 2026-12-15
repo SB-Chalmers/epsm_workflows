@@ -14,6 +14,7 @@ import logging
 import math
 import random
 from copy import deepcopy
+from itertools import pairwise
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
@@ -269,6 +270,97 @@ class OutputRequirement(_Definition):
         return self.model_dump(mode="json")
 
 
+class StandardPackage(_Definition):
+    """One of EPSM Data's ready-made renovation packages, by its id."""
+
+    kind: Literal["standard"] = "standard"
+    package_id: str = Field(min_length=1)
+
+
+class MeasurePackage(_Definition):
+    """A named package of renovation-catalogue candidate ids, applied in order."""
+
+    kind: Literal["measures"] = "measures"
+    name: str = Field(min_length=1)
+    measures: list[str] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _unique(self):
+        if len(set(self.measures)) != len(self.measures):
+            raise ValueError(f"Package {self.name!r} lists a measure twice")
+        return self
+
+
+SinglePackage = Annotated[StandardPackage | MeasurePackage, Field(discriminator="kind")]
+
+
+class PackageStage(_Definition):
+    year: int = Field(ge=1900, le=2200)
+    package: SinglePackage
+
+
+class StagedPackageChoice(_Definition):
+    """Packages carried out in calendar years, one after the other."""
+
+    kind: Literal["staged"] = "staged"
+    name: str = Field(min_length=1)
+    stages: list[PackageStage] = Field(min_length=2)
+
+    @model_validator(mode="after")
+    def _years(self):
+        years = [stage.year for stage in self.stages]
+        if any(later <= earlier for earlier, later in pairwise(years)):
+            raise ValueError(f"Stage years of {self.name!r} must increase")
+        return self
+
+
+class RenovationSettings(_Definition):
+    """Renovation packages compared with the existing building (``epsm.evaluate``)."""
+
+    packages: list[
+        Annotated[
+            StandardPackage | MeasurePackage | StagedPackageChoice,
+            Field(discriminator="kind"),
+        ]
+    ] = Field(min_length=1, max_length=8)
+    period_years: int = Field(default=50, ge=1, le=100)
+    start_year: int | None = Field(default=None, ge=1900, le=2200)
+    discount_rate: float = Field(default=0.03, ge=0, le=0.2)
+
+    def period(self):
+        """``epsm.evaluate``'s period: a number of years, or calendar years when dated.
+
+        Staged packages need calendar years; the period then starts in
+        ``start_year``, or in the first stage's year when it is not given.
+        """
+        years = [
+            stage.year
+            for package in self.packages
+            if package.kind == "staged"
+            for stage in package.stages
+        ]
+        start = self.start_year if self.start_year is not None else min(years, default=None)
+        if start is None:
+            return self.period_years
+        return (start, start + self.period_years - 1)
+
+    @model_validator(mode="after")
+    def _names(self):
+        if self.start_year is not None:
+            for package in self.packages:
+                if package.kind == "staged" and package.stages[0].year < self.start_year:
+                    raise ValueError(
+                        f"{package.name!r} starts before the period's start year"
+                    )
+        names = [
+            getattr(package, "name", None) or package.package_id
+            for package in self.packages
+        ]
+        if len(set(names)) != len(names):
+            raise ValueError("Give each renovation package its own name")
+        return self
+
+
 class ExecutionSettings(_Definition):
     executor: Literal["local", "vera"] = "local"
     workers: int = Field(default=1, ge=1)
@@ -302,6 +394,7 @@ class WorkflowDefinition(_Definition):
         ]
     )
     execution: ExecutionSettings = Field(default_factory=ExecutionSettings)
+    renovation: RenovationSettings | None = None
 
     @model_validator(mode="after")
     def _identities(self):
@@ -333,6 +426,11 @@ class WorkflowDefinition(_Definition):
             validate_selector(record.get("selector", {}), binding=binding)
         if len({(s.subject, s.id) for s in self.scenarios}) != len(self.scenarios):
             raise ValueError("Duplicate scenario identity for a subject")
+        if self.renovation is not None and (self.parameters or self.scenarios):
+            raise ValueError(
+                "A renovation workflow compares packages on the buildings as described; "
+                "remove its varied parameters and scenarios"
+            )
         return self
 
 
@@ -1336,8 +1434,108 @@ class WorkflowSpec:
         plan.run(workers=workers, retry_failed=retry_failed)
         return plan
 
+    def renovation_packages(self):
+        """The renovation section's packages as ``epsm`` packages, in order.
+
+        Returns an empty list for a workflow without a renovation section.
+        """
+        from epsm import RenovationPackage, StagedPackage
+
+        section = self._definition.renovation
+        if section is None:
+            return []
+
+        def single(choice):
+            if choice.kind == "standard":
+                return RenovationPackage.standard(choice.package_id)
+            return RenovationPackage(choice.name, choice.measures)
+
+        return [
+            StagedPackage(
+                choice.name, [(stage.year, single(stage.package)) for stage in choice.stages]
+            )
+            if choice.kind == "staged"
+            else single(choice)
+            for choice in section.packages
+        ]
+
+    def _prepare_renovation(self, directory):
+        """One portfolio case per subject, weather and engine (``PORTFOLIO_HANDLER``)."""
+        from dataclasses import replace
+
+        from epsm import Building
+        from epsm_core import Weather
+
+        from .execution import prepare
+        from .portfolio import PORTFOLIO_HANDLER, portfolio_cases
+
+        d = self._definition
+        section = d.renovation
+        unresolved = [s.id for s in d.subjects if s.building is None]
+        unresolved += [w.id for w in d.weather if w.weather is None]
+        if not d.subjects or not d.weather or unresolved:
+            raise ValueError(
+                "Study is not ready: a renovation workflow needs resolved subjects and "
+                "weather; call resolve_inputs first"
+                + (f" ({', '.join(unresolved)})" if unresolved else "")
+            )
+        packages = self.renovation_packages()
+        cases = []
+        for subject in d.subjects:
+            building = Building.from_dict(subject.building)
+            for weather in d.weather:
+                if weather.subjects is not None and subject.id not in weather.subjects:
+                    continue
+                for engine in d.engines:
+                    options = {
+                        "engine": engine,
+                        "period": section.period(),
+                        "discount_rate": section.discount_rate,
+                    }
+                    if d.engine_settings.get(engine):
+                        options["engine_options"] = dict(d.engine_settings[engine])
+                    (case,) = portfolio_cases(
+                        [building],
+                        packages,
+                        weather=Weather.from_dict(weather.weather),
+                        **options,
+                    )
+                    axes = {
+                        "building_id": subject.id,
+                        "weather_id": weather.id,
+                        "engine": engine,
+                        "scenario_id": "packages",
+                    }
+                    cases.append(
+                        replace(
+                            case,
+                            name=f"portfolio-{len(cases):06d}",
+                            inputs={**case.inputs, "axes": axes, "parameters": {}},
+                        )
+                    )
+        if not cases:
+            raise ValueError("Study is not ready: no subject has weather")
+        manifest = prepare(
+            directory,
+            cases,
+            handler=PORTFOLIO_HANDLER,
+            environment={"workflow_id": self.id},
+        )
+        specfile = Path(directory) / "workflow.json"
+        if specfile.exists() and read_json(specfile) != self.to_dict():
+            raise ValueError("Frozen workflow specification differs")
+        atomic_json(specfile, self.to_dict())
+        return manifest
+
     def prepare(self, directory):
-        """Freeze resolved inputs through the existing schema-3 prepared executor."""
+        """Freeze resolved inputs through the existing schema-3 prepared executor.
+
+        A workflow with a ``renovation`` section is frozen as portfolio cases
+        instead: each runs every package through ``epsm.evaluate``, and
+        ``epsm_workflows.portfolio.read_portfolio_results`` joins the rows.
+        """
+        if self._definition.renovation is not None:
+            return self._prepare_renovation(directory)
         from .execution import PreparedEvaluation, prepare
 
         report = self.preview()
