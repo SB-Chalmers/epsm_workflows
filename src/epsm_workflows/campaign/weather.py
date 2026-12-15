@@ -64,7 +64,7 @@ def _generate_amy(city, tmy, destination, provenance, year):
     stage = destination.with_suffix(".pending.epw")
     cfg = compiler.EPWConfig(
         year=year,
-        output_path=str(stage),
+        path=str(stage),
         city=city.city,
         latitude=climate.latitude_deg,
         longitude=climate.longitude_deg,

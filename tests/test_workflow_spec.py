@@ -273,8 +273,8 @@ def test_weather_acquisition_identifier_cannot_escape_artifact_directory(
 
     observed = []
 
-    def stop(locations, years, *, output_dir, **options):
-        observed.append(output_dir)
+    def stop(locations, years, *, directory, **options):
+        observed.append(directory)
         raise RuntimeError("No acquisition requested by this path check")
 
     monkeypatch.setattr(smhi2epw, "compile_amy_batch", stop)

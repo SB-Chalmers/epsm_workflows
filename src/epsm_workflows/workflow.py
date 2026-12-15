@@ -1565,7 +1565,7 @@ def _resolve_typical_year(row, directory):
             for path in request["epw_paths"]
         ],
     }
-    weather = Weather.from_epw(result.output_path, provenance=provenance)
+    weather = Weather.from_epw(result.path, provenance=provenance)
     weather.validate()
     return {
         **row,
@@ -1608,7 +1608,7 @@ def _resolve_weather_batch(row, directory, *, subject_ids):
     if request.get("morphing"):
         options["morphing"] = [MorphConfig(**value) for value in request["morphing"]]
     result = compile_amy_batch(
-        locations, request["years"], output_dir=directory, **options
+        locations, request["years"], directory=directory, **options
     )
     manifest = read_json(Path(result.manifest_path))
     if manifest.get("schema_version") != 1 or manifest.get("status") != "completed":
@@ -1654,7 +1654,7 @@ def _resolve_weather_batch(row, directory, *, subject_ids):
     for index, (job, amy) in enumerate(zip(jobs, result.amy_results)):
         if (
             job.get("status") != "completed"
-            or Path(job["amy_path"]).resolve() != Path(amy.output_path).resolve()
+            or Path(job["amy_path"]).resolve() != Path(amy.path).resolve()
         ):
             raise ValueError(
                 "Weather batch manifest does not identify its completed AMY"
@@ -1669,14 +1669,14 @@ def _resolve_weather_batch(row, directory, *, subject_ids):
         stem = f"{row['id']}-{location.name}-{job['source_year']}"
         expanded.append(
             entry(
-                amy.output_path,
+                amy.path,
                 job.get("provenance_path"),
                 metadata,
                 stem + "-amy",
                 selected_subjects,
             )
         )
-        by_source[str(Path(amy.output_path).resolve())] = (
+        by_source[str(Path(amy.path).resolve())] = (
             metadata,
             stem,
             selected_subjects,
@@ -1690,7 +1690,7 @@ def _resolve_weather_batch(row, directory, *, subject_ids):
         declared = {
             str(Path(item["output_path"]).resolve()) for item in job.get("morphed", [])
         }
-        if str(Path(future.output_path).resolve()) not in declared:
+        if str(Path(future.path).resolve()) not in declared:
             raise ValueError("Future weather is absent from the owner's batch manifest")
         metadata = {
             **metadata,
@@ -1701,7 +1701,7 @@ def _resolve_weather_batch(row, directory, *, subject_ids):
         }
         expanded.append(
             entry(
-                future.output_path,
+                future.path,
                 future.provenance_path,
                 metadata,
                 f"{stem}-{future.scenario}-{future.period}",
