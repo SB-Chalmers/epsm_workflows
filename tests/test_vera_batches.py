@@ -39,6 +39,8 @@ def transport(remote, manifest, *, indices=None, remote_id=None):
             output = json.dumps(execution.cancel(remote))
         elif "resume" in parts:
             output = json.dumps(execution.resume(remote))
+        elif "capacity" in parts:
+            output = json.dumps(execution.file_capacity(remote, tasks=int(parts[-1])))
         elif "sbatch" in parts:
             output = "12345;test-cluster\n"
         else:

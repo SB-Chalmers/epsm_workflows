@@ -45,13 +45,17 @@ def atomic_json(path, value):
 
 
 @contextmanager
-def exclusive_lock(path):
-    """Prevent concurrent writers locally or on a filesystem supporting flock."""
+def exclusive_lock(path, *, wait=False):
+    """Prevent concurrent writers locally or on a filesystem supporting flock.
+
+    A lock that is already held raises ``RuntimeError``; with ``wait=True`` the
+    call waits for it instead, which suits locks held only for a moment.
+    """
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a+") as stream:
         try:
-            fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            fcntl.flock(stream, fcntl.LOCK_EX if wait else fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as error:
             raise RuntimeError(f"Already running: {path}") from error
         try:
