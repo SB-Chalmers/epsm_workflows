@@ -46,6 +46,11 @@ def main(argv=None):
     p.add_argument("--account", required=True)
     p.add_argument("--concurrency", type=int)
     p.add_argument("--python")
+    p.add_argument("--launcher", help="the package's vera.sh; array tasks then start through it")
+
+    p = commands.add_parser("versions", help="compare the installed packages with the ones that packed the study")
+    p.add_argument("root")
+    p.add_argument("--allow-mismatch", action="store_true")
 
     p = commands.add_parser("worker", help=argparse.SUPPRESS)
     p.add_argument("root")
@@ -94,8 +99,16 @@ def main(argv=None):
         require_preflight(args.root, args.energyplus)
         result = submit(
             args.root, _study(args.root), args.phase, args.energyplus,
-            account=args.account, concurrency=args.concurrency, python=args.python,
+            account=args.account, concurrency=args.concurrency, python=args.python, launcher=args.launcher,
         )
+    elif args.command == "versions":
+        from .pack import version_check
+
+        result = version_check(args.root)
+        if result["mismatches"] and not args.allow_mismatch:
+            json.dump(json_value(result), sys.stdout, indent=2, sort_keys=True)
+            sys.stdout.write("\n")
+            return 1
     elif args.command == "worker":
         from .worker import run_task
 

@@ -46,8 +46,10 @@ def _weather(weather_id):
     if weather_id not in _WEATHERS:
         from epsm_core import Weather
 
+        from .weather import frozen_weather
+
         item = read_json(_ROOT / "weather.json")[weather_id]
-        _WEATHERS[weather_id] = Weather.from_epw(_ROOT / item["path"], calendar_year=item["calendar_year"])
+        _WEATHERS[weather_id] = Weather.from_epw(frozen_weather(_ROOT, item), calendar_year=item["calendar_year"])
     return _WEATHERS[weather_id]
 
 

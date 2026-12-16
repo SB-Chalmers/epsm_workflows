@@ -91,7 +91,9 @@ which method each run used.
 
 Weather is copied as given. Leaving `amy` out but naming `amy_station_id`
 compiles the measured year with `smhi2epw` during packing (install the `weather`
-extra). TMY and AMY of a city share the TMY's site coordinates. A weather-sweep
+extra). The raw SMHI downloads go to one shared cache, not into the package: the
+raw cache of the weather library named by `EPSM_WEATHER_LIBRARY` (a
+`smhi2epw.WeatherLibrary` folder), or `~/.cache/epsm/weather/raw/smhi` without it. TMY and AMY of a city share the TMY's site coordinates. A weather-sweep
 file of a measured leap year (8,784 rows) is packed without 29 February under the
 next non-leap calendar year that starts on the same weekday (2016 runs as 2021,
 2020 as 2025), because every handoff array is 8,760 hours and Core simulates a
@@ -107,8 +109,9 @@ epsm-campaign pack campaigns/studies/stock_diversity.json out/ --workers 8
 This samples, builds every case as a Core `Building`, solves the envelope for the
 sampled U-values (`Building.assign_element_u_value`), generates contexts, freezes
 weather and writes `out/<name>-<id>/`: `plan.duckdb`, `plan.json`, `study.json`,
-`weather/`, `weather.json`, `footprints.json`, `manifest.json`, `vera.sh` and a
-`README.md` with the exact Vera commands, plus the same folder zipped. Buildings
+`weather/`, `weather.json`, `footprints.json`, `manifest.json`, `vera.sh`,
+`env_build.sh` and a `README.md` with the exact Vera commands, plus the same
+folder zipped. Only the zip goes to Vera. Buildings
 are stored once per scene; runs reference them. `plan.json` records the sampling
 validation (LHS strata, categorical balance, bounds) and group sizes that
 `finalize` later re-checks.
@@ -118,12 +121,37 @@ EnergyPlus and package identities in every shard (`task_runtimes` in the handoff
 
 ## Running on Vera
 
-The package README is the operator's checklist. In short: unzip under the EPSM
-base, export `EPSM_PYTHON`, `EPSM_ENERGYPLUS`, `EPSM_ACCOUNT`, and
-`sbatch vera.sh "$PWD"`. The stages chain through Slurm dependencies:
+Cephyr limits the **number** of files a group may keep, so a campaign keeps
+everything as archives and works on each node's own disk (`$TMPDIR`):
 
-1. `preflight` compiles every case (no EnergyPlus run) into `preflight.duckdb`
-   and refuses to continue on any failure.
+| On Cephyr | Files |
+| --- | --- |
+| The package zip, with every weather file inside | 1 |
+| The Python environment, built by `env_build.sh` | 1 archive (about 8,000 files inside) |
+| EnergyPlus, as downloaded | 1 archive |
+| The run folder next to the zip: plan, study, manifest and scripts | about 8 |
+| While it runs | 1 shard, 1 receipt and 1 lock per array task; 1 log per stage |
+| After `finalize` | the `handoff/` folder (5 files), logs and the plan summary |
+
+None of these grow with the number of cases or weather files.
+
+The package README is the operator's checklist. In short: copy the zip under the
+EPSM base without unzipping it, build the environment archive once with
+`env_build.sh`, export `EPSM_ENV_ARCHIVE`, `EPSM_ENERGYPLUS_ARCHIVE` and
+`EPSM_ACCOUNT`, and `sbatch vera.sh /path/to/package.zip`. `vera.sh` unpacks the
+package's control files next to the zip and leaves `weather/` inside it. Every
+job, and every array task, unpacks the two archives to `$TMPDIR` and reads the
+weather files it needs from the zip, checking each against its SHA-256. A weather
+file is also found in the run folder (a package unzipped the old way) or in the
+weather library named by `EPSM_WEATHER_LIBRARY`, under its SHA-256.
+`EPSM_PYTHON` and `EPSM_ENERGYPLUS` still work for an environment that is already
+unpacked. The stages chain through Slurm dependencies:
+
+1. `preflight` checks that `epsm_core`, `epsm_data` and `epsm_workflows` have the
+   versions that packed the study (`epsm-campaign versions ROOT`; set
+   `EPSM_ALLOW_VERSION_MISMATCH=1` to go on after checking a difference), then
+   compiles every case (no EnergyPlus run) into `preflight.duckdb` and refuses to
+   continue on any failure.
 2. `pilot` runs the pilot cases, one per array element, at most 64 at once.
 3. `production` sizes batches from the pilot's p95 runtime (target 45 minutes,
    `production_min_batch_size`–`production_max_batch_size` cases per task),
@@ -133,7 +161,8 @@ base, export `EPSM_PYTHON`, `EPSM_ENERGYPLUS`, `EPSM_ACCOUNT`, and
    `.cleanup.json`, and removes shards, receipts, locks, weather copies and the
    plan database.
 
-Each task writes one shard, one receipt and one log. A strict EnergyPlus failure
+Each task writes one shard and one receipt, and all tasks of a stage share one
+log (`logs/<stage>-<job id>.log`). A strict EnergyPlus failure
 writes `PAUSE`, saves a compact diagnostic tarball under `diagnostics/` and holds
 the array; an RC failure is recorded on the row. After review, either fix the
 cause (a longer `execution.timeout_seconds` in the package's `study.json`, say)

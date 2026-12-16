@@ -56,7 +56,7 @@ def stub_engines(monkeypatch, tmp_path, fail_on=None, seen=None):
 
     monkeypatch.setattr(epsm_core, "Building", StubBuilding)
     monkeypatch.setattr(epsm_core, "Weather", SimpleNamespace(from_epw=lambda path, calendar_year: f"weather:{path.name}:{calendar_year}"))
-    monkeypatch.setattr(epsm_core, "run_building", run_building)
+    monkeypatch.setattr("epsm_core.building_adapter.run_building", run_building)
     monkeypatch.setattr(worker, "runtime_identity", lambda energyplus: {"packages": {"epsm_core": "test"}, "energyplus": {"engine_hash": "e"}})
     monkeypatch.setenv("TMPDIR", str(tmp_path / "scratch"))
     (tmp_path / "scratch").mkdir(exist_ok=True)

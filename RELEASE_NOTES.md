@@ -1,5 +1,18 @@
 # 0.7.0 (unreleased)
 
+Vera campaigns run from archives, so a campaign leaves a small, fixed number of files
+on Cephyr. `vera.sh` takes the package zip (`sbatch vera.sh /path/to/package.zip`),
+unpacks only the control files next to it and reads weather from the zip on each
+node. The Python environment is one archive built by the new `env_build.sh`
+(`EPSM_ENV_ARCHIVE`), and EnergyPlus is its downloaded archive
+(`EPSM_ENERGYPLUS_ARCHIVE`); every job unpacks both to `$TMPDIR`. `EPSM_PYTHON`,
+`EPSM_ENERGYPLUS` and an unzipped package still work. All array tasks of a stage
+share one log, and preflight first checks that the installed package versions are
+the ones that packed the study (`epsm-campaign versions`). Raw SMHI downloads are
+cached in one shared place (`EPSM_WEATHER_LIBRARY`, or the user's cache folder)
+instead of a `raw-cache` folder in every output folder
+([Running on Vera](docs/campaigns.md#running-on-vera), #126, #127, #129).
+
 Running a prepared plan on Vera no longer writes files for every case. `VeraExecutor`
 keeps the remote plan packed: the cases and weather files as two zip archives, one
 record file and at most one archive per array task, and one log per submission. Each

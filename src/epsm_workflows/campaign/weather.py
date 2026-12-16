@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import os
 import shutil
+import tempfile
+import zipfile
 from dataclasses import asdict
 from pathlib import Path
 
@@ -61,6 +64,8 @@ def _generate_amy(city, tmy, destination, provenance, year):
     """Compile a measured-year EPW with smhi2epw when the study names a station."""
     from smhi2epw import compiler
 
+    from ..weather import shared_weather_cache
+
     climate = climate_from_epw(tmy, calendar_year=year)
     stage = destination.with_suffix(".pending.epw")
     cfg = compiler.EPWConfig(
@@ -72,7 +77,7 @@ def _generate_amy(city, tmy, destination, provenance, year):
         utc_offset=climate.time_zone_hours,
         target_elevation_m=climate.elevation_m,
         station_id=city.amy_station_id,
-        cache_dir=str(destination.parent / "raw-cache"),
+        cache_dir=str(shared_weather_cache()),
     )
     result = compiler.compile_epw(cfg)
     validate_epw_calendar(stage, year)
@@ -86,6 +91,66 @@ def _generate_amy(city, tmy, destination, provenance, year):
             "weather_sha256": file_sha256(destination),
         },
     )
+
+
+def package_archive(root):
+    """The zipped package a run folder was started from, or None.
+
+    ``vera.sh`` sets ``EPSM_PACKAGE_ARCHIVE`` when it is given a zip. Without
+    it, a ``<root>.zip`` next to the run folder is used.
+    """
+    named = os.environ.get("EPSM_PACKAGE_ARCHIVE")
+    archive = Path(named) if named else Path(str(Path(root).resolve()) + ".zip")
+    return archive if archive.is_file() else None
+
+
+def frozen_weather(root, item):
+    """Return a checked EPW file for one entry of the package's ``weather.json``.
+
+    The file is looked for in the run folder, then in the zipped package, then
+    in the shared weather library (``EPSM_WEATHER_LIBRARY``) under its SHA-256.
+    From the zip it is unpacked to ``TMPDIR``, so a campaign that runs from
+    its zip keeps no weather files on shared storage.
+
+    Raises
+    ------
+    FileNotFoundError
+        The file is in none of the three places.
+    ValueError
+        The file found does not have the recorded SHA-256.
+    """
+    root = Path(root).resolve()
+    checksum = item["sha256"]
+    library = os.environ.get("EPSM_WEATHER_LIBRARY")
+    candidates = [root / item["path"], Path(tempfile.gettempdir()) / "epsm-weather" / f"{checksum}.epw"]
+    if library:
+        candidates.append(Path(library) / "objects" / checksum[:2] / checksum / "weather.epw")
+    archive = package_archive(root)
+    if archive is not None and not any(path.is_file() for path in candidates[:2]):
+        _unpack_member(archive, f"{root.name}/{item['path']}", candidates[1])
+    path = next((path for path in candidates if path.is_file()), None)
+    if path is None:
+        raise FileNotFoundError(
+            f"Frozen weather {item['path']} is not in {root}, its zipped package or the weather library"
+        )
+    if file_sha256(path) != checksum:
+        raise ValueError(f"Frozen weather changed: {item['path']}")
+    return path
+
+
+def _unpack_member(archive, member, target):
+    """Write one zip member to ``target`` if the archive has it; complete or not at all."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    pending = target.with_name(f".{target.name}.{os.getpid()}.pending")
+    try:
+        with zipfile.ZipFile(archive) as package:
+            if member not in package.namelist():
+                return
+            with package.open(member) as source, pending.open("wb") as stream:
+                shutil.copyfileobj(source, stream)
+        os.replace(pending, target)
+    finally:
+        pending.unlink(missing_ok=True)
 
 
 def freeze_weather(study, root):
