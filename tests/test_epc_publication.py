@@ -4,10 +4,16 @@ pytest.importorskip("pyarrow")
 
 from epsm_workflows.epc import (
     raw_certificate_rows,
-    reporting_regime,
     study_eligibility,
     study_report,
 )
+from epsm_workflows.validation import reporting_regime
+
+
+def test_epc_module_has_no_reporting_regime_copy():
+    import epsm_workflows.epc as epc
+
+    assert not hasattr(epc, "reporting_regime")
 
 
 def test_reporting_is_not_export_schema():

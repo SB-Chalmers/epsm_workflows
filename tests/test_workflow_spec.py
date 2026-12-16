@@ -22,32 +22,32 @@ def test_templates_schema_and_roundtrip():
 
 def test_lhs_defaults_uniform_and_balances_categories():
     spec = WorkflowSpec.template(samples=12, seed=3)
-    spec.vary("facade.wwr", min=0, max=1)
-    spec.vary("systems.ventilation.topology", choices=["F", "FTX"])
+    spec.vary("facade.default_wwr", min=0, max=1)
+    spec.vary("hvac.airflow.topology", choices=["F", "FTX"])
     rows = spec.samples()
     assert rows == spec.samples()
-    assert sorted(int(row["facade.wwr"] * 12) for row in rows) == list(range(12))
-    assert sum(row["systems.ventilation.topology"] == "F" for row in rows) == 6
+    assert sorted(int(row["facade.default_wwr"] * 12) for row in rows) == list(range(12))
+    assert sum(row["hvac.airflow.topology"] == "F" for row in rows) == 6
 
 
 def test_monte_carlo_requires_explicit_distribution_and_validates_bounds():
     spec = WorkflowSpec.template(method="monte_carlo", samples=10)
     with pytest.raises(ValueError, match="distribution"):
-        spec.vary("facade.wwr", min=0.1, max=0.5)
-    spec.vary("facade.wwr", min=0.1, max=0.5, distribution=normal(mean=0.3, std=0.1))
-    assert all(0.1 <= row["facade.wwr"] <= 0.5 for row in spec.samples())
+        spec.vary("facade.default_wwr", min=0.1, max=0.5)
+    spec.vary("facade.default_wwr", min=0.1, max=0.5, distribution=normal(mean=0.3, std=0.1))
+    assert all(0.1 <= row["facade.default_wwr"] <= 0.5 for row in spec.samples())
     with pytest.raises(ValueError):
-        spec.vary("facade.wwr", min=0.5, max=0.1, distribution=normal())
+        spec.vary("facade.default_wwr", min=0.5, max=0.1, distribution=normal())
 
 
 def test_choice_weights_and_configuration_are_not_live_mutable_views():
     spec = WorkflowSpec.template(method="monte_carlo", samples=20)
     spec.vary(
-        "systems.ventilation.topology",
+        "hvac.airflow.topology",
         choices=["F", "FTX"],
         distribution=categorical(probabilities=[0, 1]),
     )
-    assert {row["systems.ventilation.topology"] for row in spec.samples()} == {"FTX"}
+    assert {row["hvac.airflow.topology"] for row in spec.samples()} == {"FTX"}
     value = spec.to_dict()
     value["sampling"]["seed"] = 999
     assert spec.to_dict()["sampling"]["seed"] == 0
@@ -57,7 +57,7 @@ def test_full_option_discovery_and_unknown_binding_rejection():
     options = WorkflowSpec.capabilities()
     assert options["geometry.heated_attic"]["status"] == "unsupported"
     assert options["operation.window_opening.behavior"]["status"] == "unsupported"
-    assert options["facade.wwr"]["status"] == "supported"
+    assert options["facade.default_wwr"]["status"] == "supported"
     with pytest.raises(ValueError, match="binding"):
         WorkflowSpec.template().set("imaginary.private.attribute", 2)
 
@@ -100,7 +100,7 @@ def test_portfolio_expansion_baselines_and_engines_preserve_original():
         Weather.from_epw(files("epsm_rc") / "data/epw/goteborg.epw"), id="gbg"
     )
     spec.set("engines", ["epsm_rc", "energyplus"])
-    spec.vary("facade.wwr", min=0.1, max=0.4, baseline=0.2, scope="shared")
+    spec.vary("facade.default_wwr", min=0.1, max=0.4, baseline=0.2, scope="shared")
     preview = spec.preview(check_ready=False)
     assert preview["case_count"] == 12
     assert len({case["axes"]["pair_id"] for case in preview["cases"]}) == 6
@@ -116,13 +116,13 @@ def test_fixed_physical_binding_and_geometry_selector_are_validated():
 
     building = Building(preset="illustrative-reference")
     changed = apply_bindings(
-        building, {"operation.heating_setpoint": 19, "facade.wwr": 0.3}
+        building, {"operation.heating_setpoint": 19, "facade.default_wwr": 0.3}
     )
     assert changed.operation.heating_setpoint.values == (19,) * 24
     assert changed.facade.default_wwr == 0.3
     assert building.facade.default_wwr != changed.facade.default_wwr
     with pytest.raises(ValueError):
-        apply_bindings(building, {"facade.wwr": 2})
+        apply_bindings(building, {"facade.default_wwr": 2})
 
 
 def test_fixed_study_inputs_apply_to_material_alternatives_too():
@@ -335,3 +335,24 @@ def test_explicit_integer_choices_are_integral_finite_and_inside_bounds(choices)
             max=21,
             choices=choices,
         )
+
+
+def test_former_binding_names_are_refused_when_authoring():
+    spec = WorkflowSpec.template()
+    with pytest.raises(ValueError, match="former binding name; use 'facade.default_wwr'"):
+        spec.vary("facade.wwr", min=0.1, max=0.4)
+    with pytest.raises(ValueError, match="former binding name; use 'hvac.airflow.topology'"):
+        spec.set("systems.ventilation.topology", "FTX")
+    assert "facade.wwr" not in WorkflowSpec.capabilities()
+    assert "facade.wwr" not in WorkflowSpec.schema()["x-epsm-inputs"]
+
+
+def test_saved_study_with_former_binding_names_still_loads():
+    saved = WorkflowSpec.template().vary("facade.default_wwr", min=0.1, max=0.4).to_dict()
+    saved["parameters"][0]["binding"] = "facade.wwr"
+    loaded = WorkflowSpec.from_dict(saved)
+    assert loaded.to_dict() == saved
+    codes = {d.get("code") for d in loaded.check(cases=False)["diagnostics"]}
+    assert "unknown_binding" not in codes
+    assert all(0.1 <= row["facade.wwr"] <= 0.4 for row in loaded.samples())
+    assert "facade.wwr" in WorkflowSpec.schema()["$defs"]["ParameterSpec"]["properties"]["binding"]["enum"]

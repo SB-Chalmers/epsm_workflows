@@ -29,7 +29,8 @@ class SyntheticContextRequest(BaseModel):
     max_buildings: int = 128
     retain_existing: bool = False
 
-ALIASES = {
+# Former binding names, read from saved study files only; authoring takes the targets.
+SAVED_NAMES = {
     "facade.wwr": "facade.default_wwr",
     "envelope.infiltration_ach": "hvac.airflow.envelope_infiltration_ach",
     "systems.ventilation.topology": "hvac.airflow.topology",
@@ -164,7 +165,7 @@ SHADOWED_BY = {
 
 def canonical_binding(binding):
     """Return one physical identity for a supported spelling or alias."""
-    return ALIASES.get(binding, binding)
+    return SAVED_NAMES.get(binding, binding)
 
 
 def serialize_binding(binding, value):
@@ -369,7 +370,14 @@ def capabilities():
 
     This reads no files or services and starts no engine. Per-case engine
     applicability is checked separately using the selected model and settings.
+    Only current binding names are listed; former names in saved study files are
+    still read (see ``SAVED_NAMES``).
     """
+    return {name: entry for name, entry in registry().items() if name not in SAVED_NAMES}
+
+
+def registry():
+    """Return every binding a saved study file may name, former names included."""
     result = {}
     for prefix, model in _models().items():
         schema = model.model_json_schema()
@@ -433,8 +441,8 @@ def capabilities():
             "owner": "epsm_core",
             "schema": TypeAdapter(list[model]).json_schema(),
         }
-    for alias, target in ALIASES.items():
-        result[alias] = {**deepcopy(result[target]), "binding": target}
+    for name, target in SAVED_NAMES.items():
+        result[name] = {**deepcopy(result[target]), "binding": target}
     for name, reason in PLANNED.items():
         result[name] = {
             "status": "unsupported",
@@ -585,7 +593,7 @@ def apply_bindings(building, values, *, selectors=None):
     from epsm_core.building import HVACSystem, OperationProfile
     from epsm_core.specs import FacadeOverride, ScheduleSpec
 
-    registry = capabilities()
+    known = registry()
     candidate = type(building).from_dict(building.to_dict())
     paths = [canonical_binding(binding) for binding in values]
     context_fields = {path for path in paths if path == "context" or (
@@ -627,11 +635,11 @@ def apply_bindings(building, values, *, selectors=None):
         ),
     ):
         value = values[binding]
-        if binding not in registry:
+        if binding not in known:
             raise ValueError(f"Unknown physical binding: {binding}")
-        if registry[binding]["status"] != "supported":
+        if known[binding]["status"] != "supported":
             raise ValueError(
-                f"Unsupported binding {binding}: {registry[binding]['reason']}"
+                f"Unsupported binding {binding}: {known[binding]['reason']}"
             )
         path = canonical_binding(binding)
         selection = (selectors or {}).get(binding, {})

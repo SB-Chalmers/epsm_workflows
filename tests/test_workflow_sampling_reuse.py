@@ -11,7 +11,7 @@ from epsm_workflows.distributions import normal, sample_quantile
 def lhs_workflow():
     return (
         WorkflowSpec.template("lhs", samples=7, seed=73)
-        .vary("facade.wwr", min=0.1, max=0.4)
+        .vary("facade.default_wwr", min=0.1, max=0.4)
         .vary(
             "operation.heating_setpoint",
             min=18,
@@ -80,10 +80,10 @@ def test_finite_design_reuses_public_grid_without_changing_row_order(
     workflow = (
         WorkflowSpec.template("comparative")
         .set("sampling.method", method)
-        .vary("facade.wwr", choices=[0.4, 0.2])
+        .vary("facade.default_wwr", choices=[0.4, 0.2])
         .vary("hvac.airflow.topology", choices=["FTX", "S", "F"])
     )
-    values = {"facade.wwr": [0.4, 0.2], "hvac.airflow.topology": ["FTX", "S", "F"]}
+    values = {"facade.default_wwr": [0.4, 0.2], "hvac.airflow.topology": ["FTX", "S", "F"]}
     expected = design.grid(values)
     owner = design.grid
     calls = []
