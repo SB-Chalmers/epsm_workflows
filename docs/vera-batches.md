@@ -86,6 +86,60 @@ while `job_id` continues to identify one Slurm job. Receipts are retained under
 `submissions/` as before. Scientific inputs, plan identities and attempt formats
 do not change.
 
+## Files on the cluster
+
+Cephyr at C3SE limits the **number** of files a group may keep, and that limit
+is reached long before the space limit. A plan with one file per case does not
+fit: one EnergyPlus case leaves about 120 files and folders (its case, lock,
+attempt and result records, the EnergyPlus run folder and the saved bundle with
+one array file per hourly series).
+
+`VeraExecutor` therefore keeps the remote plan in the **packed** layout:
+
+| On the cluster | Files |
+| --- | --- |
+| `manifest.json`, `cases.zip`, `assets.zip`, `claims.lock` | 4, whatever the number of cases or weather files |
+| `records/<first>-<last>-<id>.jsonl` | 1 per array task that ran a case |
+| `artifacts/<first>-<last>-<id>.tar` | at most 1 per array task |
+| `logs/<job id>.out` | 1 per submission |
+
+So 60,000 cases in batches of 64 leave about 1,900 files instead of several
+million. Each task works in `$TMPDIR` on its node. It unpacks the weather file
+it needs there, runs EnergyPlus there, and removes the run folder when the case
+ends. What it keeps goes into the task's one archive: the saved bundle of a
+successful case, and the run folder of a failed case as one `.tar.gz` (files
+above 2 MB are left out and named in the attempt's `error.artifacts`).
+
+`stage`, `submit` and `retrieve` are called as before, and nothing changes in
+the local plan. `retrieve` writes the remote records as the local plan's own
+`results/`, `attempts/` and `artifacts/` files, so a result's bundle is at the
+path its record names. Before `sbatch`, `submit` asks the remote side whether
+the files it will write fit the free file count (`C3SE_quota`), and raises
+`ValueError` if they do not. The default `cases_per_task=1` writes two files
+per case, so choose a larger batch for a large plan.
+
+A plan that was already staged with one file per case keeps that layout until
+it is finished, and every reader still reads it.
+
+To keep a plan packed on your own machine as well, prepare it that way:
+
+```python
+from epsm_workflows.execution import Plan, prepare
+
+prepare("outputs/study", cases, layout="packed")   # or WorkflowSpec.prepare(..., layout="packed")
+plan = Plan("outputs/study")
+plan.run(indices=range(0, 64))   # one record file and one archive for this run
+plan.results()                   # the same records as the files layout
+plan.unpack()                    # write the kept bundles where the results point
+```
+
+`plan.results()`, `plan.attempts()`, `plan.status()`, cancel and resume work
+the same in both layouts, and the plan identity and case identities are equal.
+A worker that is running holds a lock on its own record file. Another worker
+skips the cases it has claimed, and takes them over if that worker has stopped.
+`epsm-evaluations unpack outputs/study` is the command-line form of
+`plan.unpack()`; run it where files are not limited.
+
 ## Gracefully pause remote dispatch
 
 ```python

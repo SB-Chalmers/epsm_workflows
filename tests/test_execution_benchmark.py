@@ -45,9 +45,9 @@ def benchmark(directory, count, batch_size):
             checked.append(len(cases))
             return original(cases, handler)
 
-        def observe_case(root, index, captured):
+        def observe_case(root, index, captured, archive=None):
             case_reads.append(index)
-            return original_case(root, index, captured)
+            return original_case(root, index, captured, archive)
 
         with (
             patch.object(execution, "_runtime_identity", observe),

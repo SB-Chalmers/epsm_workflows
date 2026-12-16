@@ -240,6 +240,8 @@ def test_vera_stages_only_inputs_and_builds_quoted_submission(tmp_path, caplog):
             if "pending" in " ".join(args)
             else "12345;vera\n"
             if "sbatch" in " ".join(args)
+            else '{"enough": true}'
+            if " capacity " in " ".join(args)
             else ""
         )
         return subprocess.CompletedProcess(args, 0, stdout=output, stderr="")

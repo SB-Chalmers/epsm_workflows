@@ -1487,7 +1487,7 @@ class WorkflowSpec:
             for choice in section.packages
         ]
 
-    def _prepare_renovation(self, directory):
+    def _prepare_renovation(self, directory, layout="files"):
         """One portfolio case per subject, weather and engine (``PORTFOLIO_HANDLER``)."""
         from dataclasses import replace
 
@@ -1548,6 +1548,7 @@ class WorkflowSpec:
             cases,
             handler=PORTFOLIO_HANDLER,
             environment={"workflow_id": self.id},
+            layout=layout,
         )
         specfile = Path(directory) / "workflow.json"
         if specfile.exists() and read_json(specfile) != self.to_dict():
@@ -1555,15 +1556,19 @@ class WorkflowSpec:
         atomic_json(specfile, self.to_dict())
         return manifest
 
-    def prepare(self, directory):
+    def prepare(self, directory, *, layout="files"):
         """Freeze resolved inputs through the existing schema-3 prepared executor.
 
         A workflow with a ``renovation`` section is frozen as portfolio cases
         instead: each runs every package through ``epsm.evaluate``, and
         ``epsm_workflows.portfolio.read_portfolio_results`` joins the rows.
+
+        ``layout="packed"`` writes the plan as a few archives instead of files
+        per case (see ``epsm_workflows.execution.prepare``), for a directory on
+        a file system that limits the number of files.
         """
         if self._definition.renovation is not None:
-            return self._prepare_renovation(directory)
+            return self._prepare_renovation(directory, layout)
         from .execution import PreparedEvaluation, prepare
 
         report = self.preview()
@@ -1596,7 +1601,9 @@ class WorkflowSpec:
                     files={"weather": filename},
                 )
             )
-        manifest = prepare(directory, cases, environment={"workflow_id": self.id})
+        manifest = prepare(
+            directory, cases, environment={"workflow_id": self.id}, layout=layout
+        )
         specfile = Path(directory) / "workflow.json"
         if specfile.exists() and read_json(specfile) != self.to_dict():
             raise ValueError("Frozen workflow specification differs")

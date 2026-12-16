@@ -1,5 +1,18 @@
 # 0.7.0 (unreleased)
 
+Running a prepared plan on Vera no longer writes files for every case. `VeraExecutor`
+keeps the remote plan packed: the cases and weather files as two zip archives, one
+record file and at most one archive per array task, and one log per submission. Each
+task runs EnergyPlus in `$TMPDIR` and keeps only the saved result bundle, or the run
+folder of a failed case as one `.tar.gz`. For 60,000 cases in batches of 64 that is
+about 1,900 files on Cephyr instead of several million. `stage`, `submit` and
+`retrieve` are called as before; `retrieve` writes the usual `results/`, `attempts/`
+and `artifacts/` files into your local plan, so results and bundle paths are
+unchanged. `submit` now checks the free file count (`C3SE_quota`) before `sbatch`,
+and its Slurm log is `logs/<job id>.out`. `prepare(..., layout="packed")` gives the
+same layout locally, with `Plan.unpack()` to write the kept bundles as files. Plans
+with one file per case still load ([Files on the cluster](docs/vera-batches.md#files-on-the-cluster), #128).
+
 One name per engine: write `"rc"` or `"energyplus"` in `WorkflowSpec.set("engines", ...)`
 and `engine_settings`. `"epsm_rc"` is the name study files store and still works. The
 undocumented short form `"eplus"` is removed with no alias; use `"energyplus"`. An unknown
