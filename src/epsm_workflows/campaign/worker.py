@@ -33,7 +33,7 @@ from .store import (
     task_rows,
     validated_arrays,
 )
-from .weather import file_sha256
+from .weather import frozen_weather
 
 # Label recorded with every shard. Campaigns run RC as ``epsm_rc.RCEngine()`` does by
 # default: RC's default model with ISO 13370 ground including the slab-edge loss, and the
@@ -189,10 +189,9 @@ def run_task(root, task_id, energyplus, *, timeout=1800, checkpoint_runs=8, chec
             def weather_for(weather_id):
                 if weather_id not in weathers:
                     item = catalog[weather_id]
-                    path = root / item["path"]
-                    if file_sha256(path) != item["sha256"]:
-                        raise ValueError(f"Frozen weather changed: {weather_id}")
-                    weathers[weather_id] = Weather.from_epw(path, calendar_year=item["calendar_year"])
+                    weathers[weather_id] = Weather.from_epw(
+                        frozen_weather(root, item), calendar_year=item["calendar_year"]
+                    )
                 return weathers[weather_id]
 
             def publish(drained=False):

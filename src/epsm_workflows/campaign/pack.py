@@ -10,7 +10,7 @@ from importlib.metadata import PackageNotFoundError, version
 from importlib.resources import files
 from pathlib import Path
 
-from ..io import atomic_json
+from ..io import atomic_json, read_json
 from ..records import digest
 from .geometry import load_footprints
 from .store import create_plan, validate_stock_sampling
@@ -28,6 +28,35 @@ def authored_with():
         except PackageNotFoundError:
             out[name] = None
     return out
+
+
+RUNTIME_PACKAGES = ("epsm_workflows", "epsm_core", "epsm_data")
+"""Packages whose versions on Vera must equal the ones that packed the study."""
+
+
+def version_check(root):
+    """Compare this environment with the versions recorded in the package manifest.
+
+    Returns
+    -------
+    dict
+        ``authored`` and ``installed`` versions of ``RUNTIME_PACKAGES``, and
+        ``mismatches``: the packages that differ. A package the authoring
+        machine did not have is not compared.
+    """
+    authored = read_json(Path(root) / "manifest.json")["authored_with"]
+    installed = {}
+    for name in RUNTIME_PACKAGES:
+        try:
+            installed[name] = version(name)
+        except PackageNotFoundError:
+            installed[name] = None
+    wanted = {name: authored.get(name) for name in RUNTIME_PACKAGES}
+    return {
+        "authored": wanted,
+        "installed": installed,
+        "mismatches": sorted(name for name in RUNTIME_PACKAGES if wanted[name] and wanted[name] != installed[name]),
+    }
 
 
 def _expand(payload):
@@ -66,50 +95,65 @@ Study `{study.kind}`, identity `{study.id}`. {receipt['runs']} runs in {receipt[
 {receipt['pilot_runs']} pilot runs; {len(receipt['weather_ids'])} frozen weather files.
 Authored with {json.dumps({k: v for k, v in manifest['authored_with'].items() if v})}.
 
-Everything Vera needs is in this folder: `plan.duckdb` (every case as a portable
+Everything Vera needs is in this package: `plan.duckdb` (every case as a portable
 Core Building plus its weather id), `weather/`, `study.json`, `vera.sh`. Nothing
 here depends on the authoring machine; Vera records its own engine identities.
+
+Cephyr limits the **number** of files, so keep everything as archives: this
+package stays zipped, and the Python environment and EnergyPlus are one archive
+each. Jobs unpack them on the node's own disk (`$TMPDIR`).
 
 ## One-time environment on Vera
 
 ```sh
 module load Python/3.11.3-GCCcore-12.3.0   # epsm_rc wheels are cp311 Linux x86_64
-python -m venv $EPSM_BASE/software/python-env
-source $EPSM_BASE/software/python-env/bin/activate
-gh release download {manifest['release_tag']} --repo SB-Chalmers/epsm --dir /tmp/epsm-wheels
-pip install /tmp/epsm-wheels/epsm_core-*.whl /tmp/epsm-wheels/epsm_data-*.whl \\
-            /tmp/epsm-wheels/epsm_workflows-*.whl /tmp/epsm-wheels/epsm_rc-*.whl "duckdb>=1.5,<2"
+gh release download {manifest['release_tag']} --repo SB-Chalmers/epsm --dir $TMPDIR/epsm-wheels
+unzip -j {package}.zip '*/env_build.sh' -d $TMPDIR
+bash $TMPDIR/env_build.sh $TMPDIR/epsm-wheels $EPSM_BASE/software/python-env.tar.gz
 ```
 
-`epsm_rc` is optional: without it the RC columns stay NULL. EnergyPlus 24.2.0 must be
-installed under `$EPSM_BASE/software`; `vera.sh` reads `EPSM_ENERGYPLUS`.
+`env_build.sh` builds the venv on local disk and leaves one file on Cephyr.
+`epsm_rc` is optional: without its wheel the RC columns stay NULL. Keep the
+EnergyPlus 24.2.0 download as it came, as one `.tar.gz` under `$EPSM_BASE/software`.
 
 ## Run
 
 ```sh
-unzip {package}.zip -d $EPSM_BASE/campaigns/
-cd $EPSM_BASE/campaigns/{package}
-export EPSM_STORAGE_BASE=$EPSM_BASE EPSM_PYTHON=$EPSM_BASE/software/python-env/bin/python \\
-       EPSM_ENERGYPLUS=$EPSM_BASE/software/EnergyPlus-24.2.0-e7ecb2d53b-Linux-Ubuntu22.04-x86_64/energyplus \\
+cp {package}.zip $EPSM_BASE/campaigns/ && cd $EPSM_BASE/campaigns     # do not unzip it
+unzip -j {package}.zip '*/vera.sh' -d $TMPDIR
+export EPSM_STORAGE_BASE=$EPSM_BASE EPSM_ENV_ARCHIVE=$EPSM_BASE/software/python-env.tar.gz \\
+       EPSM_ENERGYPLUS_ARCHIVE=$EPSM_BASE/software/EnergyPlus-24.2.0-94a887817b-Linux-Ubuntu22.04-x86_64.tar.gz \\
        EPSM_ACCOUNT=<slurm-account>
-sbatch vera.sh "$PWD"
+sbatch $TMPDIR/vera.sh "$PWD/{package}.zip"
 ```
 
-`vera.sh` chains preflight (compile every case) -> pilot ({receipt['pilot_runs']} runs, 64 concurrent)
--> production (batched from pilot p95 runtime) -> finalize, through Slurm dependencies.
+`vera.sh` unpacks the package's few control files into `{package}/` next to the
+zip and leaves `weather/` inside it: each job reads the weather files it needs
+from the zip. It then chains preflight (check the package versions, compile every
+case) -> pilot ({receipt['pilot_runs']} runs, 64 concurrent) -> production (batched from pilot p95
+runtime) -> finalize, through Slurm dependencies. While it runs, the folder holds
+one shard, one receipt and one lock per array task and one log per stage.
 A strict EnergyPlus failure writes `PAUSE`, saves `diagnostics/*.tar.gz` and holds the array.
 
 ```sh
-$EPSM_PYTHON -m epsm_workflows.campaign status .        # progress
-$EPSM_PYTHON -m epsm_workflows.campaign pause .         # hold running arrays
+cd $EPSM_BASE/campaigns/{package}
 sbatch vera.sh "$PWD" production                        # resume a stage after review
 ```
+
+For `status` and `pause`, unpack the environment once in an interactive session
+(`mkdir $TMPDIR/env && tar -xzf $EPSM_ENV_ARCHIVE -C $TMPDIR/env`) and run
+`$TMPDIR/env/bin/python -m epsm_workflows.campaign status .`.
+
+An already unpacked venv and EnergyPlus still work: set `EPSM_PYTHON` and
+`EPSM_ENERGYPLUS` instead of the two archive variables. If the versions on Vera
+differ from the ones that packed the study, preflight stops; set
+`EPSM_ALLOW_VERSION_MISMATCH=1` to go on after you have checked the difference.
 
 ## Handoff
 
 `finalize` writes `handoff/{study.name}.duckdb` with `README.md`, `.sha256`,
-`.verification.json` and `.cleanup.json`, then removes shards, receipts, locks,
-weather copies and the plan database. Copy the `handoff/` folder off the cluster.
+`.verification.json` and `.cleanup.json`, then removes shards, receipts, locks
+and the plan database. Copy the `handoff/` folder off the cluster.
 Tables: `runs` (inputs and axes), `scalars`, `hourly_results` (EnergyPlus heating,
 cooling, DHW and RC heating/cooling arrays), `weather`, `task_runtimes`; views
 `training_rows` and `hourly`.
@@ -164,8 +208,9 @@ def pack(study_path, destination, *, workers=1, release_tag="v0.6.0", archive=Tr
     if study.kind == "stock_diversity":
         receipt["sampling_validation"] = validate_stock_sampling(root)
         atomic_json(root / "plan.json", receipt)
-    shutil.copyfile(files("epsm_workflows.campaign").joinpath("data/vera.sh"), root / "vera.sh")
-    (root / "vera.sh").chmod(0o755)
+    for script in ("vera.sh", "env_build.sh"):
+        shutil.copyfile(files("epsm_workflows.campaign").joinpath(f"data/{script}"), root / script)
+        (root / script).chmod(0o755)
     (root / "README.md").write_text(readme_text(study, receipt, manifest))
     atomic_json(root / "manifest.json", {**manifest, "plan": receipt, "manifest_digest": digest(manifest)})
     result = {"root": str(root), "study_id": study.id, **receipt}

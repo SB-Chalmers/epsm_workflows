@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -64,8 +65,16 @@ def finished_task(root, task_id):
     return data["complete"] + data.get("excluded", 0) >= data["assigned"]
 
 
-def worker_command(root, phase, energyplus, *, python=None):
-    """The array element command; the index comes from Slurm at run time."""
+def worker_command(root, phase, energyplus, *, python=None, launcher=None):
+    """The array element command; the index comes from Slurm at run time.
+
+    With ``launcher`` (the package's ``vera.sh``), each array task starts through
+    it, so the task unpacks the Python environment and EnergyPlus archives on
+    its own node before it runs. ``python`` and ``energyplus`` are then the
+    launcher's to choose.
+    """
+    if launcher:
+        return shlex.join(["bash", str(launcher), str(root), "task", str(launcher), phase])
     return (
         "OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 "
         f"{python or sys.executable} -m epsm_workflows.campaign worker {root} --phase {phase} "
@@ -73,7 +82,9 @@ def worker_command(root, phase, energyplus, *, python=None):
     )
 
 
-def submission(root, study, phase, energyplus, *, account, concurrency=None, python=None, max_tasks=None):
+def submission(
+    root, study, phase, energyplus, *, account, concurrency=None, python=None, max_tasks=None, launcher=None
+):
     """Build the sbatch command and receipt for every unfinished task of a phase.
 
     Pure apart from reading the plan: callers decide whether to execute it.
@@ -94,8 +105,9 @@ def submission(root, study, phase, energyplus, *, account, concurrency=None, pyt
     limit = max_tasks or max_array_tasks()
     if len(rows) > limit:
         raise ValueError(f"{len(rows)} tasks exceed the array capacity {limit}")
-    # Shard, lock, receipt and log per task, plus WAL and an atomic receipt temporary.
-    projected_files = 6 * len(rows) + 50
+    # Shard, lock and receipt per task, plus WAL and an atomic receipt temporary.
+    # All tasks of a submission share one log.
+    projected_files = 5 * len(rows) + 50
     storage_base = Path(os.environ.get("EPSM_STORAGE_BASE", str(root))).resolve()
     root.relative_to(storage_base)
     existing_entries = sum(len(d) + len(f) for _, d, f in os.walk(storage_base))
@@ -134,13 +146,14 @@ def submission(root, study, phase, energyplus, *, account, concurrency=None, pyt
         f"--array={array_spec([row[0] for row in missing])}%{cap}",
         "--export=ALL",
         f"--chdir={root}",
-        f"--output={root}/logs/{phase}-%A_%a.log",
+        f"--output={root}/logs/{phase}-%A.log",
+        "--open-mode=append",
     ]
     if execution.notification_email:
         command[8:8] = [f"--mail-user={execution.notification_email}", "--mail-type=END,FAIL"]
     if execution.excluded_nodes:
         command.insert(command.index("--export=ALL"), f"--exclude={','.join(execution.excluded_nodes)}")
-    command += ["--wrap", worker_command(root, phase, energyplus, python=python)]
+    command += ["--wrap", worker_command(root, phase, energyplus, python=python, launcher=launcher)]
     receipt = {
         "phase": phase,
         "submitted": len(missing),
@@ -153,7 +166,9 @@ def submission(root, study, phase, energyplus, *, account, concurrency=None, pyt
     return command, receipt
 
 
-def submit(root, study, phase, energyplus, *, account, concurrency=None, python=None, run=subprocess.run):
+def submit(
+    root, study, phase, energyplus, *, account, concurrency=None, python=None, launcher=None, run=subprocess.run
+):
     """Submit the unfinished tasks of ``phase``; production is sized from the pilot first."""
     root = Path(root).resolve()
     with exclusive_lock(root / "locks" / f"submit-{phase}.lock"):
@@ -164,7 +179,9 @@ def submit(root, study, phase, energyplus, *, account, concurrency=None, python=
         record_path = root / "submissions" / f"{phase}.json"
         if record_path.exists() and job_active(read_json(record_path).get("job_id")):
             raise ValueError(f"An active {phase} submission already exists")
-        built = submission(root, study, phase, energyplus, account=account, concurrency=concurrency, python=python)
+        built = submission(
+            root, study, phase, energyplus, account=account, concurrency=concurrency, python=python, launcher=launcher
+        )
         if built is None:
             return {"phase": phase, "submitted": 0, "message": "already complete"}
         command, receipt = built

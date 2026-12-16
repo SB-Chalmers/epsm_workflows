@@ -1,6 +1,7 @@
 """Measurement-year weather coordination; EPC normalization remains a separate operation."""
 
 import hashlib
+import os
 from dataclasses import asdict
 from datetime import date
 from pathlib import Path
@@ -8,6 +9,31 @@ from pathlib import Path
 from epsm_core.weather import climate_from_epw, validate_epw_calendar
 
 from .io import write_json
+
+
+def shared_weather_cache():
+    """Return the one folder where raw SMHI downloads are cached.
+
+    Every weather build in Workflows uses it, so the same station-year is
+    downloaded and stored once, not once per output folder. With
+    ``EPSM_WEATHER_LIBRARY`` set to a ``smhi2epw.WeatherLibrary`` folder, this
+    is that library's raw cache. Otherwise it is ``epsm/weather/raw/smhi`` in
+    the user's cache folder (``XDG_CACHE_HOME``, or ``~/.cache``).
+
+    Raises
+    ------
+    smhi2epw.errors.ValidationError
+        ``EPSM_WEATHER_LIBRARY`` names a folder that is not a weather library.
+    """
+    library = os.environ.get("EPSM_WEATHER_LIBRARY")
+    if library:
+        from smhi2epw import WeatherLibrary
+
+        return WeatherLibrary(library).raw_cache
+    base = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
+    cache = base / "epsm" / "weather" / "raw" / "smhi"
+    cache.mkdir(parents=True, exist_ok=True)
+    return cache
 
 
 def measurement_year(start, end):
@@ -57,7 +83,7 @@ def compile_measurement_weather(
         metobs_gap_fallback=metobs_gap_fallback,
         gap_fallback_max_distance_km=gap_fallback_max_distance_km,
         gap_fallback_max_stations=gap_fallback_max_stations,
-        cache_dir=str(directory / "raw-cache"),
+        cache_dir=str(shared_weather_cache()),
     )
     result = (compiler or compile_epw)(config)
     calendar = validate_epw_calendar(result.path, year)
