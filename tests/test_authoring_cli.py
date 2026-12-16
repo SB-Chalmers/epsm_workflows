@@ -22,7 +22,7 @@ def test_template_and_schema_commands(capsys):
         "discriminator"
         in schema["$defs"]["ParameterSpec"]["properties"]["distribution"]["anyOf"][0]
     )
-    assert "facade.wwr" in schema["x-epsm-inputs"]
+    assert "facade.default_wwr" in schema["x-epsm-inputs"]
 
 
 def test_preview_incomplete_draft_reports_requirements(tmp_path, capsys):

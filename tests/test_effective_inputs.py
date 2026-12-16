@@ -64,7 +64,7 @@ def test_window_u_value_reaches_the_windows_of_a_drawn_building(drawn, weather):
 
 def test_wwr_reaches_every_facade_of_a_drawn_building(drawn, weather):
     _, building = drawn
-    changed = apply_bindings(building, {"facade.wwr": 0.45})
+    changed = apply_bindings(building, {"facade.default_wwr": 0.45})
     assert all(o.wwr is None for o in changed.facade.overrides)
     spec = changed.to_spec(weather)
     assert {spec.facade.value_for("wwr", f.facade_id) for f in spec.geometry.facades()} == {0.45}
@@ -94,7 +94,7 @@ def test_drawn_study_varies_u_value_and_wwr(drawn):
     spec, _ = drawn
     study = WorkflowSpec.from_dict(spec.to_dict())
     study.vary("facade.glazing.u_value_w_m2k", min=0.8, max=2.0)
-    study.vary("facade.wwr", min=0.15, max=0.45)
+    study.vary("facade.default_wwr", min=0.15, max=0.45)
     assert study.check(cases=False)["ready"], study.check(cases=False)["diagnostics"]
 
 
@@ -103,10 +103,10 @@ def test_a_parameter_that_changes_nothing_is_reported_and_refused(weather, tmp_p
     study = WorkflowSpec.template(samples=2, seed=1)
     study.add_subject(building, id="teaching")
     study.add_weather(weather, id="weather")
-    study.vary("systems.ventilation.topology", choices=[building.hvac.airflow.topology])
+    study.vary("hvac.airflow.topology", choices=[building.hvac.airflow.topology])
     report = study.check(cases=False)
     assert not report["ready"]
     assert [d["code"] for d in report["diagnostics"]] == ["ineffective_parameter"]
-    assert report["diagnostics"][0]["field"] == "systems.ventilation.topology"
+    assert report["diagnostics"][0]["field"] == "hvac.airflow.topology"
     with pytest.raises(ValueError, match="changes nothing"):
         study.prepare(tmp_path / "prepared")

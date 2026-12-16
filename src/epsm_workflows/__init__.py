@@ -5,7 +5,7 @@ First steps::
     from epsm_workflows import WorkflowSpec
 
     workflow = WorkflowSpec.template("monte_carlo", samples=20, seed=7)
-    workflow.vary("facade.wwr", min=0.1, max=0.4, baseline=0.2)
+    workflow.vary("facade.default_wwr", min=0.1, max=0.4, baseline=0.2)
     workflow.add_subject(building, id="house")      # an epsm.Building
     workflow.add_weather(weather, id="goteborg")    # an epsm_core.Weather
     workflow.check()                                # what is still missing?

@@ -103,7 +103,7 @@ def test_context_condition_cannot_read_the_state_before_generation(dependency):
     experiment.vary("context.synthetic", choices=[{
         "preset": "rural", "radius_m": 25, "retain_existing": True,
     }])
-    experiment.vary("facade.wwr", min=.1, max=.2,
+    experiment.vary("facade.default_wwr", min=.1, max=.2,
                     applies_when={dependency: False})
     report = experiment.preview(check_ready=False)
     assert not report["ready"]
@@ -116,11 +116,11 @@ def test_context_condition_cannot_read_the_state_before_generation(dependency):
 def test_fixed_context_condition_without_generation_keeps_its_existing_behavior():
     experiment, _ = workflow()
     experiment.set("context", {"simplify_small_caps": False})
-    experiment.vary("facade.wwr", min=.1, max=.2,
+    experiment.vary("facade.default_wwr", min=.1, max=.2,
                     applies_when={"context.simplify_small_caps": False})
     report = experiment.preview(check_ready=False)
     assert report["ready"], report["diagnostics"]
-    assert all("facade.wwr" in row["parameters"] for row in report["cases"])
+    assert all("facade.default_wwr" in row["parameters"] for row in report["cases"])
 
 
 def test_context_condition_gate_respects_subject_selectors():
@@ -130,11 +130,11 @@ def test_context_condition_gate_respects_subject_selectors():
                    selector={"subjects": ["one"]})
     experiment.set("context", {"simplify_small_caps": False},
                    selector={"subjects": ["two"]})
-    experiment.vary("facade.wwr", min=.1, max=.2, selector={"subjects": ["two"]},
+    experiment.vary("facade.default_wwr", min=.1, max=.2, selector={"subjects": ["two"]},
                     applies_when={"context.simplify_small_caps": False})
     report = experiment.preview(check_ready=False)
     assert report["ready"], report["diagnostics"]
-    assert all("facade.wwr" in row["parameters"] for row in report["cases"]
+    assert all("facade.default_wwr" in row["parameters"] for row in report["cases"]
                if row["axes"]["building_id"] == "two")
 
 
@@ -142,7 +142,7 @@ def test_sampled_generation_request_cannot_be_used_as_a_context_condition():
     experiment, _ = workflow()
     request = {"preset": "rural", "radius_m": 25}
     experiment.vary("context.synthetic", choices=[request])
-    experiment.vary("facade.wwr", min=.1, max=.2, applies_when={"context.synthetic": request})
+    experiment.vary("facade.default_wwr", min=.1, max=.2, applies_when={"context.synthetic": request})
     report = experiment.preview(check_ready=False)
     assert not report["ready"]
     assert report["diagnostics"][0]["code"] == "unresolved_generated_context_condition"

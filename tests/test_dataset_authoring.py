@@ -92,21 +92,21 @@ def test_physical_u_target_preserves_materials_and_selected_element_ids():
 def test_new_selectors_cannot_be_used_on_unrelated_bindings():
     _, building = authored()
     with pytest.raises(ValueError, match="selector|Selector"):
-        apply_bindings(building, {"facade.wwr": .2}, selectors={"facade.wwr": {"component": "insulation", "layer": 0}})
+        apply_bindings(building, {"facade.default_wwr": .2}, selectors={"facade.default_wwr": {"component": "insulation", "layer": 0}})
 
 
 def test_compact_design_description_is_owner_generated_and_has_no_models():
     workflow, _ = authored()
-    workflow.set("systems.ventilation.heat_recovery", 0)
-    workflow.vary("facade.wwr", min=.1, max=.4)
-    workflow.vary("systems.ventilation.topology", choices=["F", "FTX"])
+    workflow.set("hvac.airflow.sensible_recovery_effectiveness", 0)
+    workflow.vary("facade.default_wwr", min=.1, max=.4)
+    workflow.vary("hvac.airflow.topology", choices=["F", "FTX"])
     workflow.set("engines", ["epsm_rc", "energyplus"])
     report = workflow.describe_design(check_ready=False, examples=2)
     assert report["case_count"] == 8
     assert report["design_count"] == 4
     assert report["readiness_checked"] is False
     assert report["counts"]["engine"] == {"epsm_rc": 4, "energyplus": 4}
-    assert report["parameters"]["systems.ventilation.topology"]["choices"] == [
+    assert report["parameters"]["hvac.airflow.topology"]["choices"] == [
         {"value": "F", "count": 4, "choice_index": 0},
         {"value": "FTX", "count": 4, "choice_index": 1},
     ]
@@ -189,7 +189,7 @@ def test_area_only_preserves_nonuniform_storeys():
 
 def test_generator_command_cannot_silently_act_as_a_physical_condition():
     workflow, _ = authored()
-    workflow.vary("facade.wwr", min=.1, max=.2, applies_when={"context.synthetic": {"preset": "rural"}})
+    workflow.vary("facade.default_wwr", min=.1, max=.2, applies_when={"context.synthetic": {"preset": "rural"}})
     report = workflow.preview(check_ready=False)
     assert not report["ready"]
     assert "retained physical fields" in report["diagnostics"][0]["message"]

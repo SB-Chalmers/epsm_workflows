@@ -437,6 +437,14 @@ class WorkflowDefinition(_Definition):
         return self
 
 
+def _refuse_saved_name(binding):
+    """Authoring takes current binding names; former names are read from saved files only."""
+    from .bindings import SAVED_NAMES
+
+    if binding in SAVED_NAMES:
+        raise ValueError(f"{binding!r} is a former binding name; use {SAVED_NAMES[binding]!r}")
+
+
 class WorkflowSpec:
     """Editable workflow draft; each operation stores a newly validated definition.
 
@@ -481,17 +489,18 @@ class WorkflowSpec:
     @staticmethod
     def schema():
         """Return generated JSON Schema; capability schemas describe owner fields."""
-        from .bindings import capabilities
+        from .bindings import capabilities, registry as saved_registry
 
         schema = WorkflowDefinition.model_json_schema()
-        registry = capabilities()
+        # Saved files may still name former bindings; the inputs list teaches current ones.
+        readable = saved_registry()
         schema["$defs"]["ParameterSpec"]["properties"]["binding"]["enum"] = sorted(
-            registry
+            readable
         )
         schema["properties"]["model_inputs"]["propertyNames"] = {
-            "enum": sorted(registry)
+            "enum": sorted(readable)
         }
-        schema["x-epsm-inputs"] = registry
+        schema["x-epsm-inputs"] = capabilities()
         # Acquisition containers belong to Workflows; their payload schemas come
         # directly from physical/provider owners, without copying their validators.
         from epsm_core import Footprint
@@ -607,6 +616,7 @@ class WorkflowSpec:
             group, key = binding.split(".")
             data[group][key] = value
             return self._replace(**{group: data[group]})
+        _refuse_saved_name(binding)
         if binding not in self.capabilities():
             raise ValueError(f"Unknown physical binding: {binding}")
         from .bindings import canonical_binding, serialize_binding
@@ -647,6 +657,7 @@ class WorkflowSpec:
         """Declare one marginal, retaining its domain, reference and sampling scope."""
         from .bindings import serialize_binding
 
+        _refuse_saved_name(binding)
         if binding not in self.capabilities():
             raise ValueError(f"Unknown physical binding: {binding}")
         if distribution is None:
@@ -878,7 +889,9 @@ class WorkflowSpec:
                     f"weather.{weather.id}",
                     "Weather assignment identifies an unknown building",
                 )
-        registry = self.capabilities()
+        from .bindings import registry as saved_registry
+
+        registry = saved_registry()  # saved files may name former bindings
         for binding in set(d.model_inputs) | {p.binding for p in d.parameters}:
             if binding not in registry:
                 issue("unknown_binding", binding, "Unknown physical binding")

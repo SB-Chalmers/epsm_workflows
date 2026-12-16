@@ -37,8 +37,8 @@ def test_facade_selector_and_global_glazing_patch_both_survive():
     facade_id = building.geometry.facades()[0].facade_id
     changed = apply_bindings(
         building,
-        {"facade.glazing.solar_heat_gain_coefficient": 0.4, "facade.wwr": 0.35},
-        selectors={"facade.wwr": {"facades": [facade_id]}},
+        {"facade.glazing.solar_heat_gain_coefficient": 0.4, "facade.default_wwr": 0.35},
+        selectors={"facade.default_wwr": {"facades": [facade_id]}},
     )
     assert changed.facade.glazing.solar_heat_gain_coefficient == 0.4
     assert changed.facade.wwr_for(facade_id) == 0.35
@@ -48,20 +48,20 @@ def test_condition_resolves_inherited_owner_values_and_aliases():
     spec, building = workflow()
     inherited = building.hvac.airflow.topology
     spec.vary(
-        "facade.wwr",
+        "facade.default_wwr",
         min=0.3,
         max=0.4,
-        applies_when={"systems.ventilation.topology": inherited},
+        applies_when={"hvac.airflow.topology": inherited},
     )
     report = spec.preview(check_ready=False)
     assert report["ready"], report
-    assert all("facade.wwr" in row["parameters"] for row in report["cases"])
+    assert all("facade.default_wwr" in row["parameters"] for row in report["cases"])
 
 
 def test_unknown_condition_and_subject_selector_are_diagnostics():
     spec, _ = workflow()
     spec.vary(
-        "facade.wwr",
+        "facade.default_wwr",
         min=0.3,
         max=0.4,
         applies_when={"invented.parameter": 1},
@@ -77,7 +77,7 @@ def test_unknown_condition_and_subject_selector_are_diagnostics():
 
 def test_alias_replacement_does_not_create_two_physical_variables():
     spec, _ = workflow()
-    spec.vary("facade.wwr", min=0.1, max=0.2)
+    spec.vary("facade.default_wwr", min=0.1, max=0.2)
     spec.vary("facade.default_wwr", min=0.6, max=0.7)
     assert len(spec.to_dict()["parameters"]) == 1
     assert all(0.6 <= row["facade.default_wwr"] <= 0.7 for row in spec.samples())
@@ -87,7 +87,7 @@ def test_authoring_rejects_nonfinite_values_before_mutating_draft():
     spec = WorkflowSpec.template()
     original = spec.to_dict()
     with pytest.raises(ValueError):
-        spec.set("facade.wwr", float("nan"))
+        spec.set("facade.default_wwr", float("nan"))
     assert spec.to_dict() == original
 
 
@@ -119,17 +119,17 @@ def test_facade_selector_cannot_silently_reference_an_unknown_wall():
     with pytest.raises(ValueError, match="facade"):
         apply_bindings(
             building,
-            {"facade.wwr": 0.3},
-            selectors={"facade.wwr": {"facades": ["invented"]}},
+            {"facade.default_wwr": 0.3},
+            selectors={"facade.default_wwr": {"facades": ["invented"]}},
         )
 
 
 @pytest.mark.parametrize(
     "binding,unit,bounds",
     [
-        ("geometry.floor_height_m", "m", (2.5, 3.5)),
+        ("geometry.storey_height_m", "m", (2.5, 3.5)),
         ("operation.heating_setpoint", "degC", (19, 22)),
-        ("envelope.infiltration_ach", "1/h", (0.1, 0.4)),
+        ("hvac.airflow.envelope_infiltration_ach", "1/h", (0.1, 0.4)),
         ("facade.glazing.u_value_w_m2k", "W/(m2 K)", (0.8, 1.4)),
     ],
 )
@@ -154,7 +154,7 @@ def test_integer_monte_carlo_needs_declared_discrete_probability():
 def test_condition_cycles_are_actionable_before_expansion():
     spec, _ = workflow()
     spec.vary(
-        "facade.wwr", min=0.3, max=0.4, applies_when={"operation.heating_setpoint": 21}
+        "facade.default_wwr", min=0.3, max=0.4, applies_when={"operation.heating_setpoint": 21}
     )
     spec.vary(
         "operation.heating_setpoint",

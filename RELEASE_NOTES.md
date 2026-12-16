@@ -55,6 +55,8 @@ same; only the import line changes. There are no deprecated aliases (#79).
 | `epsm_workflows.portfolio_cases`, `evaluate_portfolio`, `read_portfolio_results` | `epsm_workflows.portfolio.<name>` |
 | `WorkflowSpec.validate()` (#100) | `WorkflowSpec.check(cases=False)`; `check()` also expands and checks the cases |
 | `epsm_workflows.records.atomic_json`, `exclusive_lock`, `read_json` (#101) | `epsm_workflows.io.<name>`; `records` keeps `json_value`, `canonical` and `digest` |
+| `epsm_workflows.epc.reporting_regime` (#122) | `epsm_workflows.validation.reporting_regime` |
+| Binding names `facade.wwr`, `envelope.infiltration_ach`, `systems.ventilation.topology`, `systems.ventilation.heat_recovery`, `geometry.floor_height_m`, `reference_area_m2` in `vary()` and `set()` (#122) | `facade.default_wwr`, `hvac.airflow.envelope_infiltration_ach`, `hvac.airflow.topology`, `hvac.airflow.sensible_recovery_effectiveness`, `geometry.storey_height_m`, `load_reference_area_m2`. `capabilities()` lists only these. A study file saved with a former name still loads, checks and samples with the same id (`bindings.SAVED_NAMES`) |
 
 ## PyPI packaging
 

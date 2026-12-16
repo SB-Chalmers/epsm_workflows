@@ -17,13 +17,6 @@ from epsm_core.builder import BuildingBuilder
 from epsm_core.preparation import GeometryPolicy, prepare_geometry
 from epsm_core.specs import BuildingPart
 
-from .validation import reporting_regime as _reporting_regime
-
-
-def reporting_regime(certificate_date):
-    """Backward-compatible re-export of the lightweight validation helper."""
-    return _reporting_regime(certificate_date)
-
 
 def prepare_footprints(
     geometry, *, source_crs, target_crs="EPSG:3006", policy=GeometryPolicy()
