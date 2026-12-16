@@ -22,14 +22,21 @@ def shared_weather_cache():
 
     Raises
     ------
-    smhi2epw.errors.ValidationError
-        ``EPSM_WEATHER_LIBRARY`` names a folder that is not a weather library.
+    ValueError
+        ``EPSM_WEATHER_LIBRARY`` names a folder that is not a weather library
+        (it has no ``index.sqlite``); start one with ``smhi2epw library init``.
     """
     library = os.environ.get("EPSM_WEATHER_LIBRARY")
     if library:
-        from smhi2epw import WeatherLibrary
-
-        return WeatherLibrary(library).raw_cache
+        # The layout smhi2epw documents: index.sqlite, objects/, raw/smhi/.
+        if not (Path(library) / "index.sqlite").is_file():
+            raise ValueError(
+                f"EPSM_WEATHER_LIBRARY is not a weather library: {library}; "
+                "start one with: smhi2epw library init PATH"
+            )
+        cache = Path(library) / "raw" / "smhi"
+        cache.mkdir(parents=True, exist_ok=True)
+        return cache
     base = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
     cache = base / "epsm" / "weather" / "raw" / "smhi"
     cache.mkdir(parents=True, exist_ok=True)

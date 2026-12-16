@@ -73,12 +73,13 @@ def test_raw_downloads_share_one_cache(tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
     assert shared_weather_cache() == tmp_path / "cache" / "epsm" / "weather" / "raw" / "smhi"
     assert shared_weather_cache().is_dir()
-    smhi2epw = pytest.importorskip("smhi2epw")
-    library = smhi2epw.WeatherLibrary(tmp_path / "library", create=True)
-    monkeypatch.setenv("EPSM_WEATHER_LIBRARY", str(tmp_path / "library"))
-    assert shared_weather_cache() == library.raw_cache
+    library = tmp_path / "library"
+    library.mkdir()
+    (library / "index.sqlite").write_bytes(b"")
+    monkeypatch.setenv("EPSM_WEATHER_LIBRARY", str(library))
+    assert shared_weather_cache() == library / "raw" / "smhi"
     monkeypatch.setenv("EPSM_WEATHER_LIBRARY", str(tmp_path / "typo"))
-    with pytest.raises(smhi2epw.errors.ValidationError):
+    with pytest.raises(ValueError, match="not a weather library"):
         shared_weather_cache()
 
 
