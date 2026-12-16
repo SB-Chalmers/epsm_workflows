@@ -18,8 +18,7 @@ their owning EPSM packages.
 
 ## Getting started
 
-Requires Python 3.11+ and Git. Access to the EPSM dependency repositories is
-required for the source installation below.
+Requires Python 3.11+ and Git.
 
 ```sh
 git clone https://github.com/SB-Chalmers/epsm_workflows.git
