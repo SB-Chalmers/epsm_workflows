@@ -111,8 +111,20 @@ with epsm's `ubem_v1` policy (`EPSMBuilding.from_record`), the same route as Dat
 records, after the weather resolves (the policy reads the climate). `type` is
 `single_family`, `multi_family`, `office` or `school`; `heating` is `district_heat`,
 `electric_direct`, `heat_pump` or `fuel`; optional `renovation_state` and
-`ventilation` follow the record overrides. A modelled source takes only `storeys`
-and `storey_height_m` as geometry. It needs the `epsm` extra and epsm_db.
+`ventilation` follow the record overrides. A modelled source takes only `storeys`,
+`storey_height_m` and `roof` as geometry. It needs the `epsm` extra and epsm_db.
+
+Without `roof` the building gets a flat roof. To choose one, give Core's roof fields:
+
+```json
+"geometry": {"storeys": 2, "storey_height_m": 2.8,
+             "roof": {"shape": "gable", "pitch_deg": 30, "direction_deg": 90}}
+```
+
+`shape` is `flat`, `mono_pitch`, `gable` or `hip`. A pitched roof sits on an unheated
+cold attic above the heated storeys, as in record assembly, so the storey heights stay
+as given. `direction_deg` turns the ridge, or for `mono_pitch` the upslope. Hip roofs
+need the `geometry` extra of epsm_core (`pip install "epsm_core[geometry]"`).
 
 `preview()` resolves candidate physical changes and uses EPSM's public preflight;
 it does not run engines. `preview(check_ready=False)` inspects membership only and
