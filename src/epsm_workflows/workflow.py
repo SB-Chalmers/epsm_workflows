@@ -1688,7 +1688,28 @@ def _source_footprint(source):
     return factory(**source.get("dimensions", {}))
 
 
-_MODELLED_GEOMETRY = {"storeys", "storey_height_m"}
+_MODELLED_GEOMETRY = {"storeys", "storey_height_m", "roof"}
+
+
+def _modelled_roof(row, geometry):
+    """The Core roof a modelled subject asks for, or ``None`` for the default flat roof.
+
+    Pitched roofs sit on an unheated cold attic above the heated storeys, as in
+    record assembly, unless the subject names another topology.
+    """
+    from epsm_core.specs import RoofSpec
+
+    roof = geometry.get("roof")
+    if roof is None:
+        return None
+    if not isinstance(roof, dict):
+        raise ValueError(f"Subject {row['id']}: geometry.roof must be an object")
+    values = dict(roof)
+    values.setdefault("topology", "compact" if values.get("shape", "flat") == "flat" else "cold_attic")
+    try:
+        return RoofSpec.model_validate(values)
+    except ValueError as error:
+        raise ValueError(f"Subject {row['id']}: geometry.roof is not a valid roof: {error}") from None
 
 
 def _assemble_modelled_subject(row, footprint, weather):
@@ -1710,9 +1731,11 @@ def _assemble_modelled_subject(row, footprint, weather):
     unsupported = set(geometry) - _MODELLED_GEOMETRY
     if unsupported:
         raise ValueError(
-            f"Subject {row['id']}: a modelled source takes only storeys and storey_height_m, "
+            f"Subject {row['id']}: a modelled source takes only storeys, storey_height_m and roof, "
             f"not {', '.join(sorted(unsupported))}"
         )
+    roof = _modelled_roof(row, geometry)
+    pitched = roof is not None and roof.shape != "flat"
     storeys = geometry.get("storeys")
     if not isinstance(storeys, int) or isinstance(storeys, bool) or storeys < 1:
         raise ValueError(f"Subject {row['id']}: a modelled source needs a whole number of storeys")
@@ -1745,7 +1768,7 @@ def _assemble_modelled_subject(row, footprint, weather):
                 "component_id": "main",
                 "input_geometry_hash": row["id"],
                 "height_status": "determined",
-                "roof_form": "flat",
+                "roof_form": "pitched_ridge" if pitched else "flat",
                 "representative_height_m": height,
                 "eave_height_m": height,
                 "details": {"evidence_resolution": "resolved"},
@@ -1767,7 +1790,15 @@ def _assemble_modelled_subject(row, footprint, weather):
         overrides=overrides,
         preflight=False,
     )
-    return result.to_building().to_dict()
+    building = result.to_building()
+    if roof is not None:
+        # The author's roof replaces the one record assembly inferred, on every
+        # part. Assigning the geometry regenerates the physical elements.
+        geometry = building.geometry
+        building.geometry = geometry.updated(
+            roof=roof, parts=tuple(part.updated(roof=roof) for part in geometry.parts)
+        )
+    return building.to_dict()
 
 
 def _resolve_typical_year(row, directory):

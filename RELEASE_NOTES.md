@@ -1,5 +1,13 @@
 # 0.7.0 (unreleased)
 
+Drawn and synthetic buildings with a `model` can have a pitched roof. Give
+`geometry.roof` with Core's roof fields, such as
+`{"shape": "gable", "pitch_deg": 30, "direction_deg": 90}`; `shape` is `flat`,
+`mono_pitch`, `gable` or `hip`. A pitched roof sits on an unheated cold attic above the
+heated storeys, as in record assembly, and every part of the building gets it. Without
+`geometry.roof` the roof stays flat, as before. Hip roofs need `epsm_core[geometry]`
+([Study authoring](docs/study-authoring.md), #134).
+
 Vera campaigns run from archives, so a campaign leaves a small, fixed number of files
 on Cephyr. `vera.sh` takes the package zip (`sbatch vera.sh /path/to/package.zip`),
 unpacks only the control files next to it and reads weather from the zip on each
