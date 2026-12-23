@@ -59,19 +59,12 @@ See [study authoring](../docs/study-authoring.md),
 
 ```python
 from epsm_workflows import optimise_renovations
-from epsm_rc import RCSettings
-
-rc_settings = RCSettings(
-    airflow_policy="sensible_only_unlimited_supply",
-    ground_policy="conductance_multiplier",
-)
 
 tree = optimise_renovations(
     building, catalogue=renovation_catalogue,
     max_depth=2, max_bundle_size=2, budget=100,
     engine="epsm_rc", weather=weather, assessment=assessment,
     directory="outputs/renovation-search",
-    evaluation_options={"settings": rc_settings},
 )
 tree.table()                    # the Pareto front, lowest energy first
 tree.to_dataframe()             # every evaluated state, with feasibility and reasons
